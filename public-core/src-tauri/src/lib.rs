@@ -15,6 +15,7 @@ mod webview_manager;
 
 use tauri::{Manager, RunEvent};
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Anti-debug / anti-tamper hardening. Best-effort: never fatal for real users.
     harden::best_effort();

@@ -34,7 +34,7 @@
   "bundle": {
     "active": true,
     "targets": ["deb", "appimage", "msi", "nsis"],
-    "category": "NetworkBrowser",
+    "category": "Utility",
     "shortDescription": "Ultra-lightweight privacy-first web browser",
     "longDescription": "Hebrow renders 100% of modern websites in native webviews with aggressive RAM saving, a built-in adblock & tracker shield, and client-side end-to-end encrypted sync.",
     "icon": [
