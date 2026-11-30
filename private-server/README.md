@@ -398,9 +398,10 @@ instance:
   upsert/read/update/delete, device registration/deletion, invalid-blob rejection,
   invalid-JWT rejection, and CORS preflight.
 * Real-PocketBase integration: schema import + repeat import, superuser auth, user
-  `auth-refresh`, sync upsert (unique index), JSON/number/date fields, user-scoped reads,
-  direct client writes denied, cross-user isolation, public `filter_meta` read with
-  admin-only writes, and the same validation/CORS checks.
+  `auth-refresh`, sync upsert (unique index), a 12-way concurrent upsert resolving to one
+  row, JSON/number/date fields, user-scoped reads, direct client writes denied, cross-user
+  isolation, public `filter_meta` read with admin-only writes, and the same validation/CORS
+  checks.
 
 `Cargo.lock` is committed and the Dockerfile builds with `--locked`. Re-run the checks on
 your target platform/CI before shipping:
