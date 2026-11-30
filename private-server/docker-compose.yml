@@ -1,0 +1,38 @@
+name: hebrow
+
+services:
+  pocketbase:
+    # Pin a specific tag/digest in production instead of `latest`.
+    image: ghcr.io/muchobien/pocketbase:latest
+    restart: unless-stopped
+    command:
+      - serve
+      - --http=0.0.0.0:8090
+      - --dir=/pb_data
+      - --publicDir=/pb_public
+    ports:
+      - "8090:8090"
+    volumes:
+      - ./pb_data:/pb_data
+      - ./pb_public:/pb_public
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8090/api/health >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  gateway:
+    build:
+      context: ./gateway
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PORT: "8080"
+      POCKETBASE_URL: http://pocketbase:8090
+    ports:
+      - "8080:8080"
+    depends_on:
+      pocketbase:
+        condition: service_healthy

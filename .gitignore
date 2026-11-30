@@ -1,0 +1,53 @@
+# ==========================================================================
+# Hebrow — monorepo .gitignore
+# ==========================================================================
+
+# ---- Secrets & private logic (NEVER commit) ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+service-account*.json
+private-server/gateway/.env
+private-server/pb_data/
+private-server/.pocketbase/
+private-server/gateway/target/
+
+# ---- Rust / Cargo ----
+target/
+*.rlib
+*.profraw
+
+# ---- Node / Frontend ----
+node_modules/
+public-core/dist/
+public-core/.vite/
+*.log
+npm-debug.log*
+yarn-error.log*
+
+# ---- Tauri / gen ----
+public-core/src-tauri/gen/
+public-core/src-tauri/target/
+
+# ---- OS / editor junk ----
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.swp
+
+# ---- Build artifacts ----
+*.exe
+*.msi
+*.deb
+*.rpm
+*.AppImage
+*.apk
+*.aab
+release/

@@ -1,0 +1,45 @@
+[package]
+name = "hebrow-gateway"
+version = "1.0.0"
+description = "Hebrow private security gateway — PocketBase token broker and E2EE sync relay"
+authors = ["Hebrow Contributors"]
+license = "GPL-3.0-or-later"
+edition = "2021"
+rust-version = "1.89"
+repository = "https://github.com/hebrow/hebrow"
+publish = false
+
+[dependencies]
+# HTTP API + middleware.
+axum = "0.8"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "time", "sync"] }
+tower-http = { version = "0.6", features = ["cors", "trace", "set-header"] }
+
+# Serialization.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Upstream PocketBase client (rustls — no OpenSSL in the runtime image).
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip"] }
+
+# Short-lived gateway tokens.
+jsonwebtoken = "9"
+uuid = { version = "1", features = ["v4"] }
+
+# Envelope validation + timestamps.
+base64 = "0.22"
+time = { version = "0.3", features = ["formatting", "parsing"] }
+
+# Configuration / errors / logging.
+dotenvy = "0.15"
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[profile.release]
+# Mirrors the client hardening profile: small, stripped, LTO, abort on panic.
+panic = "abort"
+codegen-units = 1
+lto = true
+strip = true
+opt-level = "s"

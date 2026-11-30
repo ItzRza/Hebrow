@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Default capability for the Hebrow shell window. Custom app commands are always allowed for the app's own windows; this only needs core permissions.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

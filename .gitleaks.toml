@@ -1,0 +1,28 @@
+# Hebrow secret-scanning rules.
+# Blocks accidental commits of API keys, admin tokens, JWTs and PocketBase secrets.
+
+title = "Hebrow gitleaks config"
+
+[[rules]]
+id = "hebrow-pb-admin"
+description = "PocketBase admin / superuser token"
+regex = '''(?i)(PB_ADMIN|_SUPERUSERS|POCKETBASE[_A-Z]*TOKEN|superusers)["'\s:=]{1,8}([a-zA-Z0-9_\-]{20,})'''
+tags = ["secret", "pocketbase"]
+
+[[rules]]
+id = "hebrow-jwt"
+description = "JSON Web Token"
+regex = '''eyJ[A-Za-z0-9-_]{10,}\.[A-Za-z0-9-_]{10,}\.[A-Za-z0-9-_]{10,}'''
+tags = ["secret", "jwt"]
+
+[[rules]]
+id = "hebrow-argon2-master"
+description = "Argon2 master password hash"
+regex = '''\$argon2id\$'''
+tags = ["secret", "hash"]
+
+[[rules]]
+id = "hebrow-gateway-secret"
+description = "Hebrow gateway signing secret"
+regex = '''(?i)(GATEWAY|AXUM|HEBROW)[_A-Z]*(SECRET|KEY|TOKEN)["'\s:=]{1,10}([a-zA-Z0-9_\-/+=]{24,})'''
+tags = ["secret"]
