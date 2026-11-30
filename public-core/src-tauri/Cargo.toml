@@ -6,7 +6,7 @@ authors = ["Hebrow Contributors"]
 license = "GPL-3.0-or-later"
 edition = "2021"
 rust-version = "1.77"
-repository = "https://github.com/hebrow/hebrow"
+repository = "https://github.com/ItzRza/Hebrow"
 default-run = "hebrow"
 
 # The mobile entry point needs a cdylib; desktop needs rlib + staticlib for the
@@ -41,10 +41,6 @@ thiserror = "1"
 adblock = "0.13"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip"] }
 
-# Screenshot encoding + clipboard.
-image = { version = "0.25", default-features = false, features = ["png", "webp"] }
-arboard = "3"
-
 # Compile-time string obfuscation (anti reverse-engineering).
 obfstr = "0.4"
 
@@ -57,8 +53,10 @@ windows-sys = { version = "0.52", features = [
 ] }
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
-# OS-level screen/window capture for the screenshot feature (desktop only).
+# OS-level screen/window capture, screenshot encoding, and clipboard (desktop only).
 xcap = "0.9"
+image = { version = "0.25", default-features = false, features = ["png", "webp"] }
+arboard = "3"
 
 [profile.release]
 # Binary & code hardening: strip symbols, fat LTO, single codegen unit,

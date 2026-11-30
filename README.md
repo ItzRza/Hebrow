@@ -1,5 +1,7 @@
 # Hebrow
 
+[![Build](https://github.com/ItzRza/Hebrow/actions/workflows/build.yml/badge.svg)](https://github.com/ItzRza/Hebrow/actions/workflows/build.yml)
+
 **Hebrow** (`com.hebrow.browser`) — an ultra-lightweight, privacy-first web browser built with
 **100% Rust + Tauri v2 + PocketBase**. Native multi-webview tabs (no `<iframe>`), aggressive RAM
 saver, built-in adblock & tracker shield, client-side E2EE sync, and a Rust Axum security gateway.
@@ -37,6 +39,25 @@ hebrow/
   gateway JWTs, encrypted sync relay, device registry, Dockerfile, Compose stack, Koyeb/PikaPods
   deployment, and end-to-end build commands. The schema and gateway are tested against
   PocketBase v0.40.6.
+
+## Download pre-built binaries
+
+GitHub Actions builds every push to `main` and every `v*` tag:
+
+- **Windows:** `.exe` (NSIS installer) and `.msi`
+- **Linux:** `.deb` and `.AppImage`
+- **Android:** `.apk`
+
+Download the latest workflow artifacts from the
+[**Build workflow**](https://github.com/ItzRza/Hebrow/actions/workflows/build.yml), or grab the
+files attached to a [**GitHub Release**](https://github.com/ItzRza/Hebrow/releases) when a `v*`
+tag is pushed.
+
+By default, Android CI builds are signed with an ephemeral key so the APK installs directly.
+For production signing (and update-compatible releases), configure the repository secrets
+`ANDROID_KEY_BASE64`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`.
+
+Source code and issues: <https://github.com/ItzRza/Hebrow>
 
 ## Build
 
