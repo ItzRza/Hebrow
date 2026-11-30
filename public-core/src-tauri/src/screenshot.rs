@@ -5,8 +5,10 @@
 // via `arboard`. On Android, native capture is unavailable (a JS-based capture
 // is exposed separately in PART 2/3).
 
+#[cfg(not(target_os = "android"))]
 use std::path::Path;
 use std::sync::{Arc, Mutex};
+#[cfg(not(target_os = "android"))]
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
@@ -52,7 +54,8 @@ fn capture_window() -> Result<(Vec<u8>, u32, u32), String> {
         .find(|w| w.title().map(|t| t.to_lowercase().contains("hebrow")).unwrap_or(false))
     {
         let img = w.capture_image().map_err(|e| e.to_string())?;
-        return Ok((img.into_raw(), img.width(), img.height()));
+        let (width, height) = (img.width(), img.height());
+        return Ok((img.into_raw(), width, height));
     }
     // Fallback: capture the primary monitor.
     let monitors = xcap::Monitor::all().map_err(|e| e.to_string())?;
@@ -61,16 +64,20 @@ fn capture_window() -> Result<(Vec<u8>, u32, u32), String> {
         .next()
         .ok_or("no monitor available for capture")?;
     let img = monitor.capture_image().map_err(|e| e.to_string())?;
-    Ok((img.into_raw(), img.width(), img.height()))
+    let (width, height) = (img.width(), img.height());
+    Ok((img.into_raw(), width, height))
 }
 
 #[cfg(not(target_os = "android"))]
 fn capture_region(x: i32, y: i32, width: u32, height: u32) -> Result<(Vec<u8>, u32, u32), String> {
     let monitor = xcap::Monitor::from_point(x, y).map_err(|e| e.to_string())?;
+    let x = u32::try_from(x).map_err(|_| "capture region x must be non-negative")?;
+    let y = u32::try_from(y).map_err(|_| "capture region y must be non-negative")?;
     let img = monitor
         .capture_region(x, y, width, height)
         .map_err(|e| e.to_string())?;
-    Ok((img.into_raw(), img.width(), img.height()))
+    let (width, height) = (img.width(), img.height());
+    Ok((img.into_raw(), width, height))
 }
 
 // ---------------------------------------------------------------------------

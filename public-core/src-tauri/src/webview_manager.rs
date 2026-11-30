@@ -251,8 +251,10 @@ async fn spawn_tab_webview(
             move |url, _features| {
                 let app = app.clone();
                 let url = url.to_string();
-                tauri::async_runtime::spawn(async move {
-                    let _ = create_tab_internal(&app, url, true).await;
+                // Webview creation is not `Send` on every desktop backend (notably
+                // Linux/GTK), so run the non-`Send` future on a dedicated thread.
+                std::thread::spawn(move || {
+                    let _ = tauri::async_runtime::block_on(create_tab_internal(&app, url, true));
                 });
                 NewWindowResponse::Deny
             }
@@ -384,7 +386,7 @@ pub async fn close_tab_internal(app: &AppHandle, label: &str) -> Result<(), Stri
 pub async fn navigate_tab_internal(app: &AppHandle, label: &str, url: &str) -> Result<(), String> {
     let store = app.state::<WebviewManagerState>().inner().clone();
     let target = state::normalize_url(url);
-    let parsed: Url = target.parse().map_err(|e| e.to_string())?;
+    let parsed = Url::parse(&target).map_err(|e| e.to_string())?;
 
     #[cfg(desktop)]
     {
