@@ -58,3 +58,7 @@ docker compose up -d --build
 
 Read [`private-server/README.md`](private-server/README.md) for the API contract, security model,
 and deployment details.
+
+## License
+
+GPL-3.0-or-later. See [`LICENSE`](LICENSE).

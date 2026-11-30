@@ -3,6 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "description": "Hebrow — ultra-lightweight privacy-first web browser shell UI",
+  "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {
     "dev": "vite",
