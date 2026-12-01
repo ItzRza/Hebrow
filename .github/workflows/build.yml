@@ -221,7 +221,11 @@ jobs:
           set -euo pipefail
           mkdir -p release-signatures
           : > release-signatures/SHA256SUMS.txt
-          while IFS= read -r -d '' file; do
+          mapfile -d '' release_files < <(
+            find public-core/src-tauri/target/release/bundle/deb -maxdepth 1 -type f -name 'Hebrow_*.deb' -print0
+            find public-core/src-tauri/target/release/bundle/appimage -maxdepth 1 -type f -name 'Hebrow_*.AppImage' -print0
+          )
+          for file in "${release_files[@]}"; do
             base="$(basename "$file")"
             gpg --batch --yes --pinentry-mode loopback \
               --passphrase "$LINUX_GPG_PASSPHRASE" \
@@ -229,7 +233,7 @@ jobs:
               --armor --detach-sign \
               --output "release-signatures/$base.asc" "$file"
             (cd "$(dirname "$file")" && sha256sum "$base") >> release-signatures/SHA256SUMS.txt
-          done < <(find public-core/src-tauri/target/release/bundle -type f \( -name '*.deb' -o -name '*.AppImage' \) -print0)
+          done
           test -s release-signatures/SHA256SUMS.txt
           sort -k2 release-signatures/SHA256SUMS.txt -o release-signatures/SHA256SUMS.txt
           gpg --batch --yes --pinentry-mode loopback \
