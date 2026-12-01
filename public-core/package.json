@@ -1,7 +1,7 @@
 {
   "name": "hebrow",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Hebrow — ultra-lightweight privacy-first web browser shell UI",
   "license": "MIT",
   "type": "module",
@@ -12,7 +12,8 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.1.0"
+    "@tauri-apps/api": "^2.1.0",
+    "eruda": "^3.4.3"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.1.0",

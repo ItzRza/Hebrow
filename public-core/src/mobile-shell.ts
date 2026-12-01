@@ -1,11 +1,13 @@
 // Hebrow — mobile browser shell (<768px or Android at any width).
 //
 // Dependency-free presentation layer. The whole mobile chrome is ONE bottom
-// navigation bar (56px + safe-area) holding the compact URL/search input,
-// Back, Forward, the tab counter and the ⋮ overflow menu. Tab switching and
-// the overflow menu live in edge-to-edge sheets. Every action is delegated to
-// the host through MobileShellOptions; no Tauri IPC, settings, i18n writes or
-// sync calls happen here.
+// navigation bar (56px + safe-area) holding Back, Reload, the compact
+// URL/search omnibox (maximum horizontal width), the tab counter and the
+// menu button. Tab switching and the overflow menu live in edge-to-edge
+// sheets. Tapping the omnibox expands it to full width above the on-screen
+// keyboard with instant suggestions. Every action is delegated to the host
+// through MobileShellOptions; no Tauri IPC, settings, i18n writes or sync
+// calls happen here.
 //
 // NOTE: the native page surface is a backend contract. This module reports the
 // content rectangle the backend must honour; on Android the current backend
@@ -13,7 +15,15 @@
 // before the bottom bar can stay visible over a loaded page. No backend
 // behaviour is changed by this file.
 
+import { ICONS } from "./icon-set";
 import type { ContentBounds, TabInfo } from "./types";
+
+/** One row of the omnibox suggestion list (local history / bookmarks / search). */
+export interface MobileShellSuggestion {
+  title: string;
+  subtitle?: string;
+  url: string;
+}
 
 export interface MobileShellOptions {
   onNewTab(): void;
@@ -28,6 +38,10 @@ export interface MobileShellOptions {
   onOpenDownloads(): void;
   onToggleDesktopSite(): void;
   onOpenSettings(): void;
+  onInspect(): void;
+  onAbout(): void;
+  /** Resolves suggestion rows for the expanded omnibox (debounced by the shell). */
+  onSuggestions(raw: string): Promise<MobileShellSuggestion[]>;
   /** Mirrors every overlay transition exactly once (open/close). */
   onOverlayChange(open: boolean): void;
 }
@@ -52,34 +66,15 @@ export function isMobileViewport(): boolean {
   return isAndroid() || window.matchMedia("(max-width: 767px)").matches;
 }
 
-const ICONS = {
-  back: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 19l-7-7 7-7"/></svg>',
-  forward: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg>',
-  reload:
-    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>',
-  tabs:
-    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="8" width="12" height="12" rx="2"/><path d="M8 4h11a2 2 0 0 1 2 2v11"/></svg>',
-  menu:
-    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 6h.01M12 12h.01M12 18h.01" class="mobile-shell__dots"/></svg>',
-  close:
-    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>',
-  plus: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14"/><path d="M5 12h14"/></svg>',
-  shield:
-    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>',
-  bookmark:
-    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>',
-  history:
-    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v5h5"/><path d="M12 8v4l3 2"/></svg>',
-  download:
-    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v10"/><path d="M8 10l4 4 4-4"/><path d="M5 19h14"/></svg>',
-  desktop:
-    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/></svg>',
-  settings:
-    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h9"/><path d="M17 7h3"/><circle cx="15" cy="7" r="2"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="9" cy="17" r="2"/></svg>',
-} as const;
+function prefersReducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+const SUGGEST_DEBOUNCE_MS = 120;
+const SHEET_CLOSE_MS = 150;
 
 function requireEl<T extends Element>(root: ParentNode, selector: string): T {
   const el = root.querySelector<T>(selector);
@@ -93,11 +88,16 @@ export class MobileShell {
   private readonly forced: boolean;
   private readonly root: HTMLElement;
   private readonly bar: HTMLElement;
+  private readonly omniboxEl: HTMLElement;
+  private readonly omniPanel: HTMLElement;
+  private readonly omniRow: HTMLElement;
+  private readonly suggestList: HTMLElement;
   private readonly addressInput: HTMLInputElement;
   private readonly shieldEl: HTMLElement;
   private readonly blockedEl: HTMLElement;
+  private readonly clearBtn: HTMLButtonElement;
   private readonly backBtn: HTMLButtonElement;
-  private readonly forwardBtn: HTMLButtonElement;
+  private readonly reloadBtn: HTMLButtonElement;
   private readonly tabsBtn: HTMLButtonElement;
   private readonly menuBtn: HTMLButtonElement;
   private readonly tabCountEl: HTMLElement;
@@ -121,6 +121,14 @@ export class MobileShell {
   private previousFocus: HTMLElement | null = null;
   private destroyed = false;
 
+  // Expanded omnibox state machine (data-omnibox="idle" | "expanded").
+  private omniExpanded = false;
+  private omniHideTimer = 0;
+  private suggestTimer = 0;
+  private suggestToken = 0;
+  private suggestions: MobileShellSuggestion[] = [];
+  private activeSuggest = -1;
+
   constructor(host: HTMLElement, options: MobileShellOptions) {
     this.options = options;
     this.mediaQuery = window.matchMedia("(max-width: 767px)");
@@ -128,22 +136,32 @@ export class MobileShell {
 
     this.root = document.createElement("div");
     this.root.className = "mobile-shell" + (this.forced ? " is-forced" : "");
+    this.root.dataset.omnibox = "idle";
     this.root.innerHTML = `
-      <nav class="mobile-shell__bar" aria-label="Browser controls">
-        <div class="mobile-shell__omnibox">
+      <nav class="mobile-shell__bar" data-omnibox="idle" aria-label="Browser controls">
+        <button class="mobile-shell__btn" type="button" data-role="back" aria-label="Back" title="Back">${ICONS.back}</button>
+        <button class="mobile-shell__btn" type="button" data-role="reload" aria-label="Reload" title="Reload">${ICONS.reload}</button>
+        <div class="mobile-shell__omnibox" data-role="omnibox">
           <span class="mobile-shell__shield" data-role="shield" aria-hidden="true">${ICONS.shield}</span>
           <input class="mobile-shell__address" data-role="address" type="text" inputmode="url"
             enterkeyhint="go" autocomplete="off" autocapitalize="off" spellcheck="false"
-            aria-label="Address and search" placeholder="Search or enter address" />
+            aria-label="Address and search" placeholder="Search or enter address"
+            aria-expanded="false" aria-controls="mobile-shell-suggest" aria-autocomplete="list" />
           <span class="mobile-shell__blocked" data-role="blocked" hidden></span>
+          <button class="mobile-shell__icon mobile-shell__clear" type="button" data-role="clear"
+            aria-label="Clear" title="Clear" hidden>${ICONS.close}</button>
         </div>
-        <button class="mobile-shell__btn" type="button" data-role="back" aria-label="Back" title="Back">${ICONS.back}</button>
-        <button class="mobile-shell__btn" type="button" data-role="forward" aria-label="Forward" title="Forward">${ICONS.forward}</button>
         <button class="mobile-shell__btn" type="button" data-role="tabs" aria-label="Tabs" title="Tabs"
           aria-haspopup="dialog" aria-expanded="false">${ICONS.tabs}<span class="mobile-shell__badge" data-role="tab-count" aria-hidden="true">0</span></button>
         <button class="mobile-shell__btn" type="button" data-role="menu" aria-label="Menu" title="Menu"
           aria-haspopup="dialog" aria-expanded="false">${ICONS.menu}</button>
       </nav>
+
+      <div class="mobile-shell__omni-panel" data-role="omni-panel" hidden>
+        <div class="mobile-shell__omni-row" data-role="omni-row"></div>
+        <ul class="mobile-shell__suggest" data-role="suggest" id="mobile-shell-suggest"
+          role="listbox" aria-label="Suggestions"></ul>
+      </div>
 
       <div class="mobile-sheet" data-role="tabs-sheet" hidden>
         <div class="mobile-sheet__backdrop" data-role="tabs-backdrop"></div>
@@ -171,6 +189,10 @@ export class MobileShell {
               title="Close" data-autofocus>${ICONS.close}</button>
           </header>
           <div class="mobile-shell__menu">
+            <button class="mobile-shell__menu-item" type="button" data-role="menu-forward">
+              <span class="mobile-shell__menu-icon">${ICONS.forward}</span>
+              <span class="mobile-shell__menu-label">Forward</span>
+            </button>
             <button class="mobile-shell__menu-item" type="button" data-role="menu-new-tab">
               <span class="mobile-shell__menu-icon">${ICONS.plus}</span>
               <span class="mobile-shell__menu-label">New tab</span>
@@ -187,14 +209,18 @@ export class MobileShell {
               <span class="mobile-shell__menu-icon">${ICONS.download}</span>
               <span class="mobile-shell__menu-label">Downloads</span>
             </button>
-            <button class="mobile-shell__menu-item" type="button" data-role="menu-reload">
-              <span class="mobile-shell__menu-icon">${ICONS.reload}</span>
-              <span class="mobile-shell__menu-label">Reload</span>
-            </button>
             <button class="mobile-shell__menu-item" type="button" data-role="menu-desktop" role="switch" aria-checked="false">
               <span class="mobile-shell__menu-icon">${ICONS.desktop}</span>
               <span class="mobile-shell__menu-label">Desktop site</span>
               <span class="mobile-shell__switch" data-role="desktop-state" aria-hidden="true">Off</span>
+            </button>
+            <button class="mobile-shell__menu-item" type="button" data-role="menu-inspect">
+              <span class="mobile-shell__menu-icon">${ICONS.inspect}</span>
+              <span class="mobile-shell__menu-label">Inspect</span>
+            </button>
+            <button class="mobile-shell__menu-item" type="button" data-role="menu-about">
+              <span class="mobile-shell__menu-icon">${ICONS.brandMark}</span>
+              <span class="mobile-shell__menu-label">About Hebrow</span>
             </button>
             <button class="mobile-shell__menu-item" type="button" data-role="menu-settings">
               <span class="mobile-shell__menu-icon">${ICONS.settings}</span>
@@ -208,11 +234,16 @@ export class MobileShell {
     host.appendChild(this.root);
 
     this.bar = requireEl<HTMLElement>(this.root, ".mobile-shell__bar");
+    this.omniboxEl = requireEl<HTMLElement>(this.root, '[data-role="omnibox"]');
+    this.omniPanel = requireEl<HTMLElement>(this.root, '[data-role="omni-panel"]');
+    this.omniRow = requireEl<HTMLElement>(this.root, '[data-role="omni-row"]');
+    this.suggestList = requireEl<HTMLElement>(this.root, '[data-role="suggest"]');
     this.addressInput = requireEl<HTMLInputElement>(this.root, '[data-role="address"]');
     this.shieldEl = requireEl<HTMLElement>(this.root, '[data-role="shield"]');
     this.blockedEl = requireEl<HTMLElement>(this.root, '[data-role="blocked"]');
+    this.clearBtn = requireEl<HTMLButtonElement>(this.root, '[data-role="clear"]');
     this.backBtn = requireEl<HTMLButtonElement>(this.root, '[data-role="back"]');
-    this.forwardBtn = requireEl<HTMLButtonElement>(this.root, '[data-role="forward"]');
+    this.reloadBtn = requireEl<HTMLButtonElement>(this.root, '[data-role="reload"]');
     this.tabsBtn = requireEl<HTMLButtonElement>(this.root, '[data-role="tabs"]');
     this.menuBtn = requireEl<HTMLButtonElement>(this.root, '[data-role="menu"]');
     this.tabCountEl = requireEl<HTMLElement>(this.root, '[data-role="tab-count"]');
@@ -227,6 +258,10 @@ export class MobileShell {
 
     this.root.hidden = !this.isMobile;
     this.mediaQuery.addEventListener("change", this.handleViewportChange);
+    this.syncKeyboardHeight();
+    window.addEventListener("resize", this.syncKeyboardHeight);
+    window.visualViewport?.addEventListener("resize", this.syncKeyboardHeight);
+    window.visualViewport?.addEventListener("scroll", this.syncKeyboardHeight);
     this.renderOmnibox();
     this.renderControls();
     this.renderMenuState();
@@ -284,7 +319,13 @@ export class MobileShell {
       this.options.onOverlayChange(false);
     }
     this.destroyed = true;
+    window.clearTimeout(this.omniHideTimer);
+    window.clearTimeout(this.suggestTimer);
     this.mediaQuery.removeEventListener("change", this.handleViewportChange);
+    window.removeEventListener("resize", this.syncKeyboardHeight);
+    window.visualViewport?.removeEventListener("resize", this.syncKeyboardHeight);
+    window.visualViewport?.removeEventListener("scroll", this.syncKeyboardHeight);
+    document.documentElement.style.removeProperty("--hebrow-keyboard-height");
     this.root.removeEventListener("keydown", this.handleRootKeydown);
     this.openSheetEl = null;
     this.previousFocus = null;
@@ -293,16 +334,76 @@ export class MobileShell {
 
   private bindEvents(): void {
     this.addressInput.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter") return;
+      if (event.key === "Enter") {
+        event.preventDefault();
+        const index = this.activeSuggest;
+        if (index >= 0 && index < this.suggestions.length) {
+          this.activateSuggestion(index);
+          return;
+        }
+        const value = this.addressInput.value.trim();
+        this.collapseOmnibox();
+        this.options.onNavigate(value);
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        this.collapseOmnibox();
+        return;
+      }
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        this.moveSuggestion(event.key === "ArrowDown" ? 1 : -1);
+      }
+    });
+
+    this.addressInput.addEventListener("input", () => this.queueSuggestions());
+
+    // The whole omnibox is tappable: pointerdown or focus expands it.
+    this.omniboxEl.addEventListener("pointerdown", (event) => {
+      if (this.clearBtn.contains(event.target as Node)) return;
+      this.expandOmnibox();
+    });
+    this.addressInput.addEventListener("focus", () => this.expandOmnibox());
+
+    this.clearBtn.addEventListener("pointerdown", (event) => {
+      // Keep focus on the input so the blur guard never collapses first.
       event.preventDefault();
-      const value = this.addressInput.value.trim();
-      if (!value) return;
-      this.options.onNavigate(value);
-      this.addressInput.blur();
+    });
+    this.clearBtn.addEventListener("click", () => {
+      this.addressInput.value = "";
+      this.collapseOmnibox();
+    });
+
+    // Blur guard: collapse only when focus leaves both the panel and the bar.
+    this.omniPanel.addEventListener("focusout", (event) => {
+      if (!this.omniExpanded) return;
+      const related = event.relatedTarget;
+      if (related instanceof Node && (this.omniPanel.contains(related) || this.bar.contains(related))) {
+        return;
+      }
+      this.collapseOmnibox();
+    });
+
+    // Suggestion rows: preventDefault on pointerdown keeps the input focused
+    // so blur never fires before the click.
+    this.suggestList.addEventListener("pointerdown", (event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest("[data-suggest-index]")) {
+        event.preventDefault();
+      }
+    });
+    this.suggestList.addEventListener("click", (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const row = target.closest<HTMLElement>("[data-suggest-index]");
+      if (!row) return;
+      const index = Number(row.dataset.suggestIndex);
+      if (Number.isInteger(index)) this.activateSuggestion(index);
     });
 
     this.backBtn.addEventListener("click", () => this.options.onBack());
-    this.forwardBtn.addEventListener("click", () => this.options.onForward());
+    this.reloadBtn.addEventListener("click", () => this.options.onReload());
 
     this.tabsBtn.addEventListener("click", () => {
       if (this.openSheetEl === this.tabSheet) this.closeSheets();
@@ -326,11 +427,13 @@ export class MobileShell {
       this.options.onNewTab();
     });
 
+    this.bindMenuAction("menu-forward", () => this.options.onForward());
     this.bindMenuAction("menu-new-tab", () => this.options.onNewTab());
     this.bindMenuAction("menu-bookmarks", () => this.options.onOpenBookmarks());
     this.bindMenuAction("menu-history", () => this.options.onOpenHistory());
     this.bindMenuAction("menu-downloads", () => this.options.onOpenDownloads());
-    this.bindMenuAction("menu-reload", () => this.options.onReload());
+    this.bindMenuAction("menu-inspect", () => this.options.onInspect());
+    this.bindMenuAction("menu-about", () => this.options.onAbout());
     this.bindMenuAction("menu-settings", () => this.options.onOpenSettings());
 
     this.desktopToggle.addEventListener("click", () => {
@@ -369,6 +472,147 @@ export class MobileShell {
     });
   }
 
+  // ------------------------------------------------------------------
+  // Expanded omnibox state machine
+  // ------------------------------------------------------------------
+
+  private setOmniboxState(state: "idle" | "expanded"): void {
+    this.root.dataset.omnibox = state;
+    this.bar.dataset.omnibox = state;
+  }
+
+  private expandOmnibox(): void {
+    if (this.destroyed || !this.isMobile || this.omniExpanded) return;
+    window.clearTimeout(this.omniHideTimer);
+    this.closeSheets(); // single-overlay invariant
+    this.omniExpanded = true;
+    this.omniRow.appendChild(this.omniboxEl);
+    this.omniPanel.hidden = false;
+    this.clearBtn.hidden = false;
+    this.addressInput.setAttribute("aria-expanded", "true");
+    // Second frame: flip the state so the open transition runs.
+    requestAnimationFrame(() => {
+      if (!this.destroyed && this.omniExpanded) this.setOmniboxState("expanded");
+    });
+    this.addressInput.focus();
+    this.addressInput.select();
+    this.queueSuggestions();
+  }
+
+  private collapseOmnibox(): void {
+    if (!this.omniExpanded) return;
+    this.omniExpanded = false;
+    this.setOmniboxState("idle");
+    this.clearBtn.hidden = true;
+    this.addressInput.setAttribute("aria-expanded", "false");
+    this.suggestToken++;
+    window.clearTimeout(this.suggestTimer);
+    this.suggestions = [];
+    this.activeSuggest = -1;
+    this.renderSuggestList();
+    // The omnibox returns to the bar between Reload and Tabs. This is a plain
+    // DOM move: the bar keeps its 56px height, so no bounds IPC is emitted.
+    this.bar.insertBefore(this.omniboxEl, this.tabsBtn);
+    window.clearTimeout(this.omniHideTimer);
+    this.omniHideTimer = window.setTimeout(
+      () => {
+        if (!this.omniExpanded) this.omniPanel.hidden = true;
+      },
+      prefersReducedMotion() ? 0 : SHEET_CLOSE_MS
+    );
+    if (document.activeElement === this.addressInput) this.addressInput.blur();
+    this.renderOmnibox(); // restores the current URL text
+  }
+
+  private queueSuggestions(): void {
+    const raw = this.addressInput.value;
+    const token = ++this.suggestToken;
+    window.clearTimeout(this.suggestTimer);
+    this.suggestTimer = window.setTimeout(() => {
+      void this.loadSuggestions(raw, token);
+    }, SUGGEST_DEBOUNCE_MS);
+  }
+
+  private async loadSuggestions(raw: string, token: number): Promise<void> {
+    try {
+      const rows = await this.options.onSuggestions(raw);
+      if (this.destroyed || token !== this.suggestToken) return; // drop stale
+      this.suggestions = rows;
+      this.activeSuggest = -1;
+      this.renderSuggestList();
+    } catch {
+      /* suggestion failures are non-fatal */
+    }
+  }
+
+  private renderSuggestList(): void {
+    const list = this.suggestList;
+    list.innerHTML = "";
+    this.suggestions.forEach((row, index) => {
+      const li = document.createElement("li");
+      li.setAttribute("role", "option");
+      li.id = `mobile-shell-suggest-${index}`;
+      li.setAttribute("aria-selected", String(index === this.activeSuggest));
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.tabIndex = -1;
+      btn.className =
+        "mobile-shell__suggest-row" + (index === this.activeSuggest ? " is-active" : "");
+      btn.dataset.suggestIndex = String(index);
+
+      const title = document.createElement("span");
+      title.className = "mobile-shell__suggest-title";
+      title.textContent = row.title;
+      btn.appendChild(title);
+      if (row.subtitle) {
+        const sub = document.createElement("span");
+        sub.className = "mobile-shell__suggest-sub";
+        sub.textContent = row.subtitle;
+        btn.appendChild(sub);
+      }
+
+      li.appendChild(btn);
+      list.appendChild(li);
+    });
+    this.updateActiveDescendant();
+  }
+
+  private moveSuggestion(delta: number): void {
+    if (this.suggestions.length === 0) return;
+    const next = this.activeSuggest + delta;
+    this.activeSuggest = Math.max(-1, Math.min(this.suggestions.length - 1, next));
+    const rows = this.suggestList.querySelectorAll<HTMLElement>("[data-suggest-index]");
+    rows.forEach((row, index) => {
+      const active = index === this.activeSuggest;
+      row.classList.toggle("is-active", active);
+      row.parentElement?.setAttribute("aria-selected", String(active));
+    });
+    const active = this.suggestList.querySelector<HTMLElement>(".mobile-shell__suggest-row.is-active");
+    active?.scrollIntoView({ block: "nearest" });
+    this.updateActiveDescendant();
+  }
+
+  private updateActiveDescendant(): void {
+    if (this.activeSuggest >= 0) {
+      this.addressInput.setAttribute("aria-activedescendant", `mobile-shell-suggest-${this.activeSuggest}`);
+    } else {
+      this.addressInput.removeAttribute("aria-activedescendant");
+    }
+  }
+
+  private activateSuggestion(index: number): void {
+    const row = this.suggestions[index];
+    if (!row) return;
+    // Collapse first: navigation must not wait for the IPC to resolve.
+    this.collapseOmnibox();
+    this.options.onNavigate(row.url);
+  }
+
+  // ------------------------------------------------------------------
+  // Sheets (tabs + overflow menu)
+  // ------------------------------------------------------------------
+
   private openTabs(): void {
     if (this.destroyed || !this.isMobile) return;
     this.renderTabs();
@@ -385,7 +629,10 @@ export class MobileShell {
     if (this.destroyed || !this.isMobile) return;
     if (this.openSheetEl === sheet) return;
 
+    this.collapseOmnibox(); // single-overlay invariant
+
     if (this.openSheetEl) {
+      this.openSheetEl.classList.remove("is-open");
       this.openSheetEl.hidden = true;
     } else {
       const active = document.activeElement;
@@ -394,6 +641,7 @@ export class MobileShell {
 
     this.openSheetEl = sheet;
     sheet.hidden = false;
+    requestAnimationFrame(() => sheet.classList.add("is-open"));
     this.syncSheetAria();
     this.setOverlay(true);
     this.focusSheet(sheet);
@@ -403,10 +651,16 @@ export class MobileShell {
     const sheet = this.openSheetEl;
     if (!sheet) return;
 
-    sheet.hidden = true;
     this.openSheetEl = null;
     this.syncSheetAria();
     this.setOverlay(false);
+
+    sheet.classList.remove("is-open");
+    const hide = (): void => {
+      if (this.openSheetEl !== sheet) sheet.hidden = true;
+    };
+    if (prefersReducedMotion()) hide();
+    else window.setTimeout(hide, SHEET_CLOSE_MS);
 
     const previous = this.previousFocus;
     this.previousFocus = null;
@@ -432,6 +686,10 @@ export class MobileShell {
     this.tabsBtn.setAttribute("aria-expanded", String(this.openSheetEl === this.tabSheet));
     this.menuBtn.setAttribute("aria-expanded", String(this.openSheetEl === this.menuSheet));
   }
+
+  // ------------------------------------------------------------------
+  // Rendering
+  // ------------------------------------------------------------------
 
   private renderOmnibox(): void {
     if (document.activeElement !== this.addressInput) {
@@ -529,7 +787,23 @@ export class MobileShell {
     this.desktopState.textContent = on ? "On" : "Off";
   }
 
+  // ------------------------------------------------------------------
+  // Global handlers
+  // ------------------------------------------------------------------
+
+  private readonly syncKeyboardHeight = (): void => {
+    const vv = window.visualViewport;
+    const kb = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+    document.documentElement.style.setProperty("--hebrow-keyboard-height", `${kb}px`);
+  };
+
   private readonly handleRootKeydown = (event: KeyboardEvent): void => {
+    if (event.key === "Escape" && this.omniExpanded && !this.openSheetEl) {
+      event.preventDefault();
+      this.collapseOmnibox();
+      return;
+    }
+
     const sheet = this.openSheetEl;
     if (!sheet) return;
 
@@ -559,7 +833,10 @@ export class MobileShell {
   private readonly handleViewportChange = (): void => {
     if (this.destroyed) return;
     const mobile = this.isMobile;
-    if (!mobile) this.closeSheets();
+    if (!mobile) {
+      this.closeSheets();
+      this.collapseOmnibox();
+    }
     this.root.hidden = !mobile;
   };
 }

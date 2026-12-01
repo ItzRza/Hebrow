@@ -9,8 +9,9 @@
    - Import order: design-tokens.css FIRST, then styles.css.
 
    Note: app.ts writes --hebrow-radius and --hebrow-font-scale inline from
-   Settings. Accent colours are fixed by this file; there is no accent picker.
-   See docs/UI_DESIGN_SYSTEM.md "Integration notes".
+   Settings. app.ts writes --accent-color inline from the accentColor setting;
+   every derived accent token below is recomputed from it (color-mix, with a
+   JS hex-to-rgba fallback set inline when color-mix() is unavailable).
    ========================================================================== */
 
 :root {
@@ -33,23 +34,30 @@
   --hebrow-text: #f4f4f5;
   --hebrow-muted: #a1a1aa;
   --hebrow-faint: #71717a;        /* decorative icons / disabled only */
-  --hebrow-on-accent: #ffffff;
+  --hebrow-on-accent: var(--accent-contrast);
 
-  /* --- Accent ------------------------------------------------------------ */
-  --hebrow-accent: #3b82f6;       /* focus, active, links, selected */
-  --hebrow-accent-2: #60a5fa;     /* secondary emphasis */
-  --hebrow-accent-fill: #2563eb;  /* solid primary CTA fill (white text) */
-  --hebrow-accent-fill-hover: #1d4ed8;
-  --hebrow-accent-soft: rgba(59, 130, 246, 0.16);
-  --hebrow-accent-border: rgba(59, 130, 246, 0.38);
-  --hebrow-focus-ring: #3b82f6;
-  --hebrow-selection: rgba(59, 130, 246, 0.32);
+  /* --- Accent (user accent, overwritten inline by app.ts; default Royal Blue) */
+  --accent-color: #2563eb;
+  --accent-contrast: #ffffff;   /* white/black text by accent luminance (app.ts) */
+
+  --hebrow-accent: color-mix(in srgb, var(--accent-color) 78%, white); /* dark: lifted for contrast */
+  --hebrow-accent-2: color-mix(in srgb, var(--accent-color) 55%, white);
+  --hebrow-accent-fill: var(--accent-color);
+  --hebrow-accent-fill-hover: color-mix(in srgb, var(--accent-color) 82%, black);
+  --hebrow-accent-soft: color-mix(in srgb, var(--accent-color) 16%, transparent);
+  --hebrow-accent-border: color-mix(in srgb, var(--accent-color) 38%, transparent);
+  --hebrow-selection: color-mix(in srgb, var(--accent-color) 32%, transparent);
+
+  /* --- Focus: neutral 1px border tone shift. No rings, no glows. -------- */
+  --hebrow-focus-border: #3f3f46;
+  --hebrow-duration-focus: 150ms;
+  --hebrow-focus-transition: border-color var(--hebrow-duration-focus) var(--hebrow-ease);
 
   /* --- Status ------------------------------------------------------------ */
   --hebrow-success: #3fb950;
   --hebrow-warning: #d29922;
   --hebrow-danger: #f85149;
-  --hebrow-info: #3b82f6;
+  --hebrow-info: var(--hebrow-accent);
 
   /* --- Radii: 4 / 6 / 8 / 0 only ----------------------------------------- */
   --hebrow-radius: 8px;
@@ -112,9 +120,12 @@
 
   /* --- Motion ------------------------------------------------------------ */
   --hebrow-ease: cubic-bezier(0.2, 0, 0, 1);
+  --hebrow-ease-expand: cubic-bezier(0.22, 1, 0.36, 1);
   --hebrow-duration-fast: 120ms;
   --hebrow-duration: 160ms;
   --hebrow-duration-slow: 240ms;
+  --hebrow-duration-expand: 200ms;
+  --hebrow-duration-press: 150ms;
   --hebrow-transition-control: color var(--hebrow-duration-fast) var(--hebrow-ease),
     background-color var(--hebrow-duration-fast) var(--hebrow-ease),
     border-color var(--hebrow-duration-fast) var(--hebrow-ease),
@@ -149,23 +160,24 @@ html.light {
   --hebrow-text: #18181b;
   --hebrow-muted: #52525b;
   --hebrow-faint: #6b6b74;
-  --hebrow-on-accent: #ffffff;
 
   /* --- Accent ------------------------------------------------------------ */
-  --hebrow-accent: #2563eb;
-  --hebrow-accent-2: #1d4ed8;
-  --hebrow-accent-fill: #2563eb;
-  --hebrow-accent-fill-hover: #1d4ed8;
-  --hebrow-accent-soft: rgba(37, 99, 235, 0.1);
-  --hebrow-accent-border: rgba(37, 99, 235, 0.28);
-  --hebrow-focus-ring: #2563eb;
-  --hebrow-selection: rgba(37, 99, 235, 0.22);
+  --hebrow-accent: var(--accent-color);
+  --hebrow-accent-2: color-mix(in srgb, var(--accent-color) 82%, black);
+  --hebrow-accent-fill: var(--accent-color);
+  --hebrow-accent-fill-hover: color-mix(in srgb, var(--accent-color) 82%, black);
+  --hebrow-accent-soft: color-mix(in srgb, var(--accent-color) 10%, transparent);
+  --hebrow-accent-border: color-mix(in srgb, var(--accent-color) 28%, transparent);
+  --hebrow-selection: color-mix(in srgb, var(--accent-color) 22%, transparent);
+
+  /* --- Focus ------------------------------------------------------------- */
+  --hebrow-focus-border: #a1a1aa;
 
   /* --- Status ------------------------------------------------------------ */
   --hebrow-success: #1a7f37;
   --hebrow-warning: #9a6700;
   --hebrow-danger: #cf222e;
-  --hebrow-info: #2563eb;
+  --hebrow-info: var(--hebrow-accent);
 
   /* --- Elevation --------------------------------------------------------- */
   --shadow-xs: 0 1px 2px rgba(24, 24, 27, 0.05);
@@ -179,6 +191,33 @@ html.light {
     --hebrow-duration-fast: 1ms;
     --hebrow-duration: 1ms;
     --hebrow-duration-slow: 1ms;
+    --hebrow-duration-focus: 1ms;
+    --hebrow-duration-expand: 1ms;
+    --hebrow-duration-press: 1ms;
+  }
+}
+
+/* Engines without color-mix(): app.ts re-derives the accent family from
+   --accent-color in JS (hex-to-rgba) and writes it inline, which overrides
+   this static royal-blue baseline. */
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  :root {
+    --hebrow-accent: #3b82f6;
+    --hebrow-accent-2: #60a5fa;
+    --hebrow-accent-fill: #2563eb;
+    --hebrow-accent-fill-hover: #1d4ed8;
+    --hebrow-accent-soft: rgba(59, 130, 246, 0.16);
+    --hebrow-accent-border: rgba(59, 130, 246, 0.38);
+    --hebrow-selection: rgba(59, 130, 246, 0.32);
+  }
+  html.light {
+    --hebrow-accent: #2563eb;
+    --hebrow-accent-2: #1d4ed8;
+    --hebrow-accent-fill: #2563eb;
+    --hebrow-accent-fill-hover: #1d4ed8;
+    --hebrow-accent-soft: rgba(37, 99, 235, 0.1);
+    --hebrow-accent-border: rgba(37, 99, 235, 0.28);
+    --hebrow-selection: rgba(37, 99, 235, 0.22);
   }
 }
 
@@ -197,13 +236,23 @@ html {
   color: var(--hebrow-text);
 }
 
+/* Focus contract: 1px border tone shift only. No outline, no glow, ever. */
 :focus-visible {
-  outline: 2px solid var(--hebrow-focus-ring);
-  outline-offset: 2px;
+  outline: none;
+  border-color: var(--hebrow-focus-border);
+  transition: var(--hebrow-focus-transition);
+}
+/* Outranks the legacy class that removed the input outline. */
+.hebrow :focus-visible {
+  outline: none;
+  border-color: var(--hebrow-focus-border);
+  transition: var(--hebrow-focus-transition);
 }
 
-/* Outranks a single legacy class that removed the input outline. */
-.hebrow :focus-visible {
-  outline: 2px solid var(--hebrow-focus-ring);
-  outline-offset: 2px;
+/* Bare inputs inside bordered containers must not double-shift: the
+   container carries the focus border tone shift. */
+.omnibox > .address:focus-visible,
+.cmdp__search > .cmdp__input:focus-visible,
+.mobile-shell .mobile-shell__address:focus-visible {
+  border-color: transparent;
 }

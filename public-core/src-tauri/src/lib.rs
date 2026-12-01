@@ -38,6 +38,7 @@ pub fn run() {
             webview_manager::set_active_tab,
             webview_manager::list_tabs,
             webview_manager::set_content_bounds,
+            webview_manager::toggle_devtools,
             webview_manager::sleep_tab,
             webview_manager::wake_tab,
             webview_manager::freeze_inactive_tabs,

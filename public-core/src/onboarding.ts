@@ -6,6 +6,7 @@
 // the overlay refcount and all setting persistence through OnboardingDeps.
 
 import { t } from "./i18n";
+import { icon } from "./icon-set";
 import { getSyncSession, signIn, signUp } from "./sync";
 
 export interface OnboardingDeps {
@@ -94,7 +95,7 @@ function themeCard(theme: ThemeChoice, label: string, selected: boolean): string
       </span>
       <span class="onb-card__foot">
         <span class="onb-card__label">${label}</span>
-        <span class="onb-card__check" aria-hidden="true">✓</span>
+        <span class="onb-card__check" aria-hidden="true">${icon("check")}</span>
       </span>
     </label>
   `;
@@ -104,7 +105,7 @@ function engineCard(engine: EngineChoice, label: string, selected: boolean): str
   return `
     <label class="onb-engine${selected ? " is-selected" : ""}">
       <input type="radio" name="onb-engine" value="${engine}"${selected ? " checked" : ""} />
-      <span class="onb-engine__check" aria-hidden="true">✓</span>
+      <span class="onb-engine__check" aria-hidden="true">${icon("check")}</span>
       <span class="onb-engine__label">${label}</span>
     </label>
   `;
@@ -137,6 +138,7 @@ export function startOnboarding(deps: OnboardingDeps): void {
   overlay.innerHTML = `
     <div class="onb__card">
       <div class="onb__head">
+        <span class="onb__mark" aria-hidden="true">${icon("brandMark")}</span>
         <p class="onb__status" id="onb-step-status" aria-live="polite"></p>
         <h2 class="onb__title" id="onb-title" tabindex="-1">Set up Hebrow</h2>
         <p class="onb__sub" id="onb-sub">Three quick choices. You can change everything later in Settings.</p>

@@ -28,7 +28,9 @@ pub fn normalize_url(input: &str) -> String {
     if is_scheme {
         return trimmed.to_string();
     }
-    if !trimmed.contains(' ') && (trimmed.contains('.') || trimmed.eq_ignore_ascii_case("localhost")) {
+    if !trimmed.contains(' ')
+        && (trimmed.contains('.') || trimmed.eq_ignore_ascii_case("localhost"))
+    {
         return format!("https://{trimmed}");
     }
     let encoded: String = url::form_urlencoded::byte_serialize(trimmed.as_bytes()).collect();

@@ -33,11 +33,13 @@ import {
 } from "./sync";
 import { qrToSvg, matrixToPngDataUrl, generateQr } from "./qr";
 import { CommandPalette, type Command } from "./command-palette";
+import { icon } from "./icon-set";
 import {
   MobileShell,
   isAndroid,
   isMobileViewport,
   type MobileShellOptions,
+  type MobileShellSuggestion,
 } from "./mobile-shell";
 import { isOnboardingActive, needsOnboarding, startOnboarding } from "./onboarding";
 import type {
@@ -56,7 +58,9 @@ import type {
 // Constants
 // ---------------------------------------------------------------------------
 
-const HOME_URL = "https://www.google.com";
+// Empty/new-tab navigation resolves to the bundled New Tab surface.
+// (Rust task N1 maps "about:newtab" to public/newtab.html on each platform.)
+const NEW_TAB_URL = "about:newtab";
 
 const SEARCH_ENGINES: Record<string, { url: string; labelKey: string }> = {
   duckduckgo: { url: "https://duckduckgo.com/?q=", labelKey: "search.ddg" },
@@ -234,7 +238,7 @@ function shellOverlaysMarkup(): string {
     <div class="settings-panel" id="settings-panel" hidden>
       <div class="settings-panel__head">
         <span class="settings-panel__title">${t("settings.title")}</span>
-        <button class="icon-btn" id="settings-close" aria-label="${t("settings.close")}">✕</button>
+        <button class="icon-btn" id="settings-close" aria-label="${t("settings.close")}">${icon("close")}</button>
       </div>
       <div class="settings-panel__tools">
         <input class="settings-search" id="settings-search" type="text" placeholder="${t("settings.search")}" />
@@ -248,7 +252,7 @@ function shellOverlaysMarkup(): string {
       <div class="modal__card">
         <div class="modal__head">
           <span class="modal__title" id="modal-title"></span>
-          <button class="icon-btn" id="modal-close" aria-label="${t("common.cancel")}">✕</button>
+          <button class="icon-btn" id="modal-close" aria-label="${t("common.cancel")}">${icon("close")}</button>
         </div>
         <div class="modal__body" id="modal-body"></div>
       </div>
@@ -264,26 +268,27 @@ function buildDesktopShell(): void {
     <div class="hebrow ${getSetting("tabLayout") === "left" ? "is-left" : ""}">
       <aside class="sidebar" id="sidebar">
         <div class="tabs" id="tabs"></div>
-        <button class="new-tab-btn" id="new-tab-btn" title="${t("tabs.newTab")}">+</button>
+        <button class="new-tab-btn" id="new-tab-btn" title="${t("tabs.newTab")}">${icon("plus")}</button>
       </aside>
       <div class="main">
         <div class="toolbar" id="toolbar">
+          <span class="toolbar__brand" title="Hebrow" aria-hidden="true">${icon("brandMark")}</span>
           <div class="nav">
-            <button class="icon-btn" id="nav-back" title="${t("nav.back")}">←</button>
-            <button class="icon-btn" id="nav-forward" title="${t("nav.forward")}">→</button>
-            <button class="icon-btn" id="nav-reload" title="${t("nav.reload")}">⟳</button>
-            <button class="icon-btn" id="nav-home" title="${t("nav.home")}">⌂</button>
+            <button class="icon-btn" id="nav-back" title="${t("nav.back")}">${icon("back")}</button>
+            <button class="icon-btn" id="nav-forward" title="${t("nav.forward")}">${icon("forward")}</button>
+            <button class="icon-btn" id="nav-reload" title="${t("nav.reload")}">${icon("reload")}</button>
+            <button class="icon-btn" id="nav-home" title="${t("nav.home")}">${icon("home")}</button>
           </div>
           <div class="omnibox">
-            <span class="ssl-badge" id="ssl-badge">•</span>
+            <span class="ssl-badge" id="ssl-badge">${icon("dot")}</span>
             <select class="engine-select" id="engine-select" title="${t("common.search")}"></select>
             <input class="address" id="address-input" type="text" placeholder="${t("omnibox.placeholder")}" spellcheck="false" autocomplete="off" />
-            <span class="blocked-counter" id="blocked-counter" title="${t("adblock.on")}">🛡 0</span>
-            <button class="icon-btn" id="qr-btn" title="${t("qr.title")}">▦</button>
+            <span class="blocked-counter" id="blocked-counter" title="${t("adblock.on")}">${icon("shield")}<span>0</span></span>
+            <button class="icon-btn" id="qr-btn" title="${t("qr.title")}">${icon("qr")}</button>
           </div>
           <div class="actions">
-            <button class="icon-btn" id="screenshot-btn" title="${t("menu.screenshot")}">▣</button>
-            <button class="icon-btn" id="menu-btn" title="${t("nav.menu")}">⋮</button>
+            <button class="icon-btn" id="screenshot-btn" title="${t("menu.screenshot")}">${icon("camera")}</button>
+            <button class="icon-btn" id="menu-btn" title="${t("nav.menu")}">${icon("menu")}</button>
           </div>
         </div>
         <div class="bookmarks-bar" id="bookmarks-bar"></div>
@@ -379,7 +384,8 @@ function populateLangSelect(app: ParentNode): void {
   for (const l of LANGS) {
     const opt = document.createElement("option");
     opt.value = l.code;
-    opt.textContent = l.label;
+    // Locale code replaces the old flag emoji (zero-emoji policy).
+    opt.textContent = `${l.label} (${l.code.toUpperCase()})`;
     select.appendChild(opt);
   }
   select.value = getLocale();
@@ -435,11 +441,67 @@ function mobileHandlers(): MobileShellOptions {
     onOpenDownloads: () => void openDownloads(),
     onToggleDesktopSite: toggleDesktopSite,
     onOpenSettings: openSettings,
+    onInspect: () => void toggleInspect(),
+    onAbout: () => void openAbout(),
+    onSuggestions: provideSuggestions,
     onOverlayChange: (open) => {
       if (open) pushOverlay();
       else popOverlay();
     },
   };
+}
+
+/**
+ * Omnibox suggestion provider: local history + bookmarks (case-insensitive
+ * substring on title and url, history first, deduped by URL), plus a
+ * "Search for ..." row and a URL completion row. Capped at 8 data rows.
+ */
+async function provideSuggestions(raw: string): Promise<MobileShellSuggestion[]> {
+  const q = raw.trim();
+  if (!q) return [];
+
+  const rows: MobileShellSuggestion[] = [
+    {
+      title: t("omnibox.suggest.searchFor", { q }),
+      subtitle: t(SEARCH_ENGINES[state.engine]?.labelKey ?? "search.ddg"),
+      url: q,
+    },
+  ];
+
+  try {
+    const [history, bookmarks] = await Promise.all([
+      invoke<HistoryEntry[]>("history_list", { limit: 200 }).catch(() => [] as HistoryEntry[]),
+      invoke<Bookmark[]>("bookmark_list").catch(() => [] as Bookmark[]),
+    ]);
+
+    const needle = q.toLowerCase();
+    const seen = new Set<string>();
+    const matches: MobileShellSuggestion[] = [];
+
+    const push = (title: string, url: string, subtitle: string): void => {
+      if (matches.length >= 8) return;
+      if (seen.has(url)) return;
+      if (!(title.toLowerCase().includes(needle) || url.toLowerCase().includes(needle))) return;
+      seen.add(url);
+      matches.push({ title: title || url, subtitle, url });
+    };
+
+    for (const h of history) push(h.title, h.url, h.url);
+    for (const b of bookmarks) push(b.title, b.url, b.url);
+    rows.push(...matches);
+  } catch (e) {
+    console.error("[suggest]", e);
+  }
+
+  // URL completion: scheme-less address that resolves to https.
+  if (isLikelyUrl(q) && !/^[a-z][a-z0-9+.-]*:\/\//i.test(q)) {
+    const url = "https://" + q;
+    if (!rows.some((row) => row.url === url)) {
+      rows.push({ title: url, url });
+    }
+  }
+
+  return rows;
 }
 
 function toggleDesktopSite(): void {
@@ -512,7 +574,7 @@ function renderTabs(): void {
 
     const favicon = document.createElement("span");
     favicon.className = "tab__favicon";
-    favicon.textContent = faviconGlyph(tab.url);
+    favicon.innerHTML = faviconIcon(tab.url);
 
     const label = document.createElement("span");
     label.className = "tab__label";
@@ -520,7 +582,7 @@ function renderTabs(): void {
 
     const close = document.createElement("span");
     close.className = "tab__close";
-    close.textContent = "✕";
+    close.innerHTML = icon("close");
     close.title = t("tabs.closeTab");
 
     el.appendChild(favicon);
@@ -542,20 +604,21 @@ function renderTabs(): void {
   }
 }
 
-function faviconGlyph(url: string): string {
+/** 14px status icon for the favicon slot: lock on https, globe otherwise. */
+function faviconIcon(url: string): string {
   try {
     const u = new URL(url);
-    if (u.protocol === "https:") return "🔒";
-    if (u.protocol === "http:") return "🌐";
+    if (u.protocol === "https:") return icon("lock");
+    if (u.protocol === "http:") return icon("globe");
   } catch {
     /* ignore */
   }
-  return "🌐";
+  return icon("globe");
 }
 
 async function newTab(url?: string): Promise<void> {
   try {
-    await invoke<TabInfo>("create_tab", { url: url || "", activate: true });
+    await invoke<TabInfo>("create_tab", { url: url || NEW_TAB_URL, activate: true });
     await refreshTabs();
     els.address?.focus();
     els.address?.select();
@@ -612,9 +675,9 @@ async function navAction(cmd: "go_back" | "go_forward" | "reload_tab"): Promise<
 
 async function goHome(): Promise<void> {
   if (state.active) {
-    await navigateTo(HOME_URL);
+    await navigateTo(NEW_TAB_URL);
   } else {
-    await newTab(HOME_URL);
+    await newTab(NEW_TAB_URL);
   }
 }
 
@@ -642,7 +705,7 @@ function isLikelyUrl(input: string): boolean {
 
 function resolveOmniboxInput(input: string): string {
   const s = input.trim();
-  if (!s) return HOME_URL;
+  if (!s) return NEW_TAB_URL;
   if (isLikelyUrl(s)) {
     if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) return s;
     return "https://" + s;
@@ -666,10 +729,10 @@ function renderOmnibox(): void {
   if (!sslBadge) return;
   if (active) {
     const secure = /^https:/i.test(active.url);
-    sslBadge.textContent = secure ? "🔒" : "⚠";
+    sslBadge.innerHTML = secure ? icon("lock") : icon("alertTriangle");
     sslBadge.className = "ssl-badge" + (secure ? " is-secure" : "");
   } else {
-    sslBadge.textContent = "•";
+    sslBadge.innerHTML = icon("dot");
     sslBadge.className = "ssl-badge";
   }
 }
@@ -766,7 +829,7 @@ function updateBlockedCounter(stats: AdblockStats): void {
   if (counter) {
     if (show) {
       counter.hidden = false;
-      counter.textContent = `🛡 ${stats.blocked_total}`;
+      counter.innerHTML = `${icon("shield")}<span>${stats.blocked_total}</span>`;
       counter.title = stats.enabled ? t("adblock.on") : t("adblock.off");
       counter.classList.toggle("is-off", !stats.enabled);
     } else {
@@ -854,6 +917,9 @@ function initShortcuts(): void {
 // Theme + layout + CSS variables
 // ---------------------------------------------------------------------------
 
+const ACCENT_DEFAULT_HEX = "#2563EB";
+const ACCENT_HEX_RE = /^#[0-9A-Fa-f]{6}$/;
+
 function applyTheme(): void {
   if (!systemThemeBound) {
     systemThemeBound = true;
@@ -867,6 +933,72 @@ function applyTheme(): void {
     (theme === "system" && window.matchMedia("(prefers-color-scheme: light)").matches);
   document.documentElement.classList.toggle("light", isLight);
   document.documentElement.dataset.theme = isLight ? "light" : "dark";
+  // The color-mix() fallback derives per-theme values inline; refresh on switch.
+  if (!supportsColorMix()) applyCssVars();
+}
+
+/** Stable accent hex from a preset id or a validated custom #RRGGBB value. */
+function resolveAccent(value: unknown): string {
+  const raw = typeof value === "string" ? value.trim() : "";
+  const preset = findSetting("accentColor")?.presets?.find((p) => p.value === raw);
+  if (preset) return preset.hex.toUpperCase();
+  if (ACCENT_HEX_RE.test(raw)) return raw.toUpperCase();
+  return ACCENT_DEFAULT_HEX; // invalid values are ignored
+}
+
+function accentRgb(hex: string): { r: number; g: number; b: number } {
+  const n = parseInt(hex.slice(1), 16);
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+
+/** WCAG relative luminance. */
+function accentLuminance(hex: string): number {
+  const { r, g, b } = accentRgb(hex);
+  const lin = (c: number): number => {
+    const s = c / 255;
+    return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+/** White or black text, whichever has more contrast against the accent. */
+function accentContrast(hex: string): string {
+  const y = accentLuminance(hex);
+  return 1.05 / (y + 0.05) >= (y + 0.05) / 0.05 ? "#FFFFFF" : "#000000";
+}
+
+function supportsColorMix(): boolean {
+  return typeof CSS !== "undefined" && typeof CSS.supports === "function"
+    ? CSS.supports("color", "color-mix(in srgb, red 50%, blue)")
+    : false;
+}
+
+function mixHex(a: string, b: string, weightA: number): string {
+  const x = accentRgb(a);
+  const y = accentRgb(b);
+  const mix = (p: number, q: number): number => Math.round(p * weightA + q * (1 - weightA));
+  return `rgb(${mix(x.r, y.r)}, ${mix(x.g, y.g)}, ${mix(x.b, y.b)})`;
+}
+
+/** JS hex-to-rgba fallback for engines without color-mix(). */
+function applyAccentFallbackVars(root: CSSStyleDeclaration, accent: string): void {
+  const light = document.documentElement.classList.contains("light");
+  const alpha = light ? { soft: 0.1, border: 0.28, selection: 0.22 } : { soft: 0.16, border: 0.38, selection: 0.32 };
+  const { r, g, b } = accentRgb(accent);
+  root.setProperty("--hebrow-accent", light ? accent : mixHex(accent, "#FFFFFF", 0.78));
+  root.setProperty("--hebrow-accent-2", light ? mixHex(accent, "#000000", 0.82) : mixHex(accent, "#FFFFFF", 0.55));
+  root.setProperty("--hebrow-accent-fill", accent);
+  root.setProperty("--hebrow-accent-fill-hover", mixHex(accent, "#000000", 0.82));
+  root.setProperty("--hebrow-accent-soft", `rgba(${r}, ${g}, ${b}, ${alpha.soft})`);
+  root.setProperty("--hebrow-accent-border", `rgba(${r}, ${g}, ${b}, ${alpha.border})`);
+  root.setProperty("--hebrow-selection", `rgba(${r}, ${g}, ${b}, ${alpha.selection})`);
+}
+
+function applyAccentVars(accent: string): void {
+  const root = document.documentElement.style;
+  root.setProperty("--accent-color", accent);
+  root.setProperty("--accent-contrast", accentContrast(accent));
+  if (!supportsColorMix()) applyAccentFallbackVars(root, accent);
 }
 
 function applyCssVars(): void {
@@ -874,6 +1006,10 @@ function applyCssVars(): void {
   const radius = Math.max(0, Math.min(8, Number(getSetting<number>("borderRadius")) || 8));
   root.setProperty("--hebrow-radius", `${radius}px`);
   root.setProperty("--hebrow-font-scale", `${(getSetting<number>("fontScale") || 100) / 100}`);
+
+  // Accent: one base variable; every derived token is recomputed from it.
+  applyAccentVars(resolveAccent(getSetting<string>("accentColor")));
+  root.setProperty("--hebrow-info", "var(--hebrow-accent)");
 }
 
 function applyLayout(): void {
@@ -930,12 +1066,14 @@ function initPalette(): void {
   });
 
   palette.register((): Command[] => [
-    { id: "new-tab", title: t("cmd.newTab"), group: "cmd.actions", icon: "+", run: () => void newTab() },
-    { id: "incognito", title: t("cmd.incognito"), group: "cmd.actions", icon: "🕶", run: () => void newTab() },
-    { id: "screenshot", title: t("cmd.screenshot"), group: "cmd.actions", icon: "▣", run: openScreenshotMenu },
-    { id: "qr", title: t("cmd.qr"), group: "cmd.actions", icon: "▦", run: openQr },
-    { id: "settings", title: t("cmd.openSettings"), group: "cmd.actions", icon: "⚙", run: openSettings },
-    { id: "clear-history", title: t("cmd.clearHistory"), group: "cmd.actions", icon: "🗑", run: () => void clearHistory() },
+    { id: "new-tab", title: t("cmd.newTab"), group: "cmd.actions", icon: icon("plus"), run: () => void newTab() },
+    { id: "incognito", title: t("cmd.incognito"), group: "cmd.actions", icon: icon("incognito"), run: () => void newTab() },
+    { id: "screenshot", title: t("cmd.screenshot"), group: "cmd.actions", icon: icon("camera"), run: openScreenshotMenu },
+    { id: "qr", title: t("cmd.qr"), group: "cmd.actions", icon: icon("qr"), run: openQr },
+    { id: "settings", title: t("cmd.openSettings"), group: "cmd.actions", icon: icon("settings"), run: openSettings },
+    { id: "clear-history", title: t("cmd.clearHistory"), group: "cmd.actions", icon: icon("trash"), run: () => void clearHistory() },
+    { id: "inspect", title: t("menu.inspect"), group: "cmd.actions", icon: icon("inspect"), run: () => void toggleInspect() },
+    { id: "about", title: t("menu.about"), group: "cmd.actions", icon: icon("brandMark"), run: () => void openAbout() },
   ]);
 
   palette.register((): Command[] =>
@@ -944,7 +1082,7 @@ function initPalette(): void {
       title: tab.title || tab.url,
       subtitle: tab.url,
       group: "cmd.tabs",
-      icon: tab.sleeping ? "💤" : faviconGlyph(tab.url),
+      icon: tab.sleeping ? icon("moon") : faviconIcon(tab.url),
       keywords: tab.url,
       run: () => void activateTab(tab.label),
     }))
@@ -956,7 +1094,7 @@ function initPalette(): void {
       title: settingLabel(s),
       subtitle: getSetting(s.id) === true ? t("common.enabled") : getSetting(s.id) === false ? t("common.disabled") : String(getSetting(s.id)),
       group: "cmd.settings",
-      icon: getSetting(s.id) ? "◉" : "○",
+      icon: getSetting(s.id) ? icon("check") : icon("circle"),
       keywords: s.category,
       run: () => toggleSetting(s),
     }))
@@ -1008,7 +1146,10 @@ function renderSettings(filter: string): void {
     }
     if (q) {
       settings = settings.filter(
-        (s) => s.label.toLowerCase().includes(q) || s.desc?.toLowerCase().includes(q) || s.id.includes(q)
+        (s) =>
+          s.label.toLowerCase().includes(q) ||
+          s.desc?.toLowerCase().includes(q) ||
+          s.id.toLowerCase().includes(q)
       );
     }
     if (settings.length === 0) continue;
@@ -1365,6 +1506,10 @@ function renderSettingControl(s: SettingDefinition): HTMLElement {
     return input;
   }
 
+  if (s.type === "color") {
+    return renderAccentControl(s);
+  }
+
   // string
   const input = document.createElement("input");
   input.type = "text";
@@ -1375,6 +1520,91 @@ function renderSettingControl(s: SettingDefinition): HTMLElement {
     applySettingSideEffect(s.id, input.value);
   });
   return input;
+}
+
+/** Accent color picker: preset swatches + native color picker + hex field. */
+function renderAccentControl(s: SettingDefinition): HTMLElement {
+  const wrap = document.createElement("div");
+  wrap.className = "accent-picker";
+  wrap.setAttribute("role", "radiogroup");
+  wrap.setAttribute("aria-label", settingLabel(s));
+
+  const presetBtns: HTMLButtonElement[] = [];
+  for (const preset of s.presets ?? []) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "accent-swatch";
+    btn.dataset.accent = preset.value;
+    btn.setAttribute("role", "radio");
+    btn.setAttribute("aria-checked", "false");
+    btn.setAttribute("aria-label", t(preset.labelKey) === preset.labelKey ? preset.value : t(preset.labelKey));
+    btn.style.setProperty("--swatch", preset.hex);
+    btn.innerHTML = `<span class="accent-swatch__chip"></span><span class="accent-swatch__check">${icon("check")}</span>`;
+    btn.addEventListener("click", () => {
+      setSetting("accentColor", preset.value);
+      applySettingSideEffect("accentColor", preset.value);
+      refresh();
+    });
+    wrap.appendChild(btn);
+    presetBtns.push(btn);
+  }
+
+  const custom = document.createElement("span");
+  custom.className = "accent-custom";
+
+  const picker = document.createElement("input");
+  picker.type = "color";
+  picker.className = "accent-custom__picker";
+  picker.setAttribute("aria-label", t("settings.accent.custom"));
+  // Live preview without persistence; committed on `change`.
+  picker.addEventListener("input", () => applyAccentVars(resolveAccent(picker.value)));
+  picker.addEventListener("change", () => {
+    commitCustom(picker.value);
+  });
+
+  const hex = document.createElement("input");
+  hex.type = "text";
+  hex.className = "setting-text accent-custom__hex";
+  hex.spellcheck = false;
+  hex.maxLength = 7;
+  hex.setAttribute("aria-label", `${t("settings.accent.custom")} (#RRGGBB)`);
+  hex.addEventListener("change", () => {
+    const v = hex.value.trim();
+    if (ACCENT_HEX_RE.test(v)) {
+      commitCustom(v);
+    } else {
+      // Invalid input never reaches setSetting; the field reverts.
+      hex.value = resolveAccent(getSetting<string>("accentColor"));
+      applyCssVars();
+      toast(t("common.error"));
+    }
+  });
+
+  function commitCustom(value: string): void {
+    const v = value.trim().toUpperCase();
+    if (!ACCENT_HEX_RE.test(v)) {
+      refresh();
+      toast(t("common.error"));
+      return;
+    }
+    setSetting("accentColor", v);
+    applySettingSideEffect("accentColor", v);
+    refresh();
+  }
+
+  function refresh(): void {
+    const current = resolveAccent(getSetting<string>("accentColor"));
+    for (const btn of presetBtns) {
+      btn.setAttribute("aria-checked", String(btn.dataset.accent === getSetting<string>("accentColor")));
+    }
+    picker.value = current;
+    hex.value = current;
+  }
+
+  custom.append(picker, hex);
+  wrap.appendChild(custom);
+  refresh();
+  return wrap;
 }
 
 function applySettingSideEffect(id: string, value: boolean | number | string): void {
@@ -1393,6 +1623,9 @@ function applySettingSideEffect(id: string, value: boolean | number | string): v
       break;
     case "theme":
       applyTheme();
+      break;
+    case "accentColor":
+      applyCssVars();
       break;
     case "borderRadius":
     case "fontScale":
@@ -1422,6 +1655,8 @@ function toggleSetting(s: SettingDefinition): void {
     setSetting(s.id, next);
     applySettingSideEffect(s.id, next);
   } else {
+    // Non-boolean settings (select/number/string/color) are never toggled —
+    // open the panel so the right control can edit the value.
     openSettings();
     renderSettings(s.id);
   }
@@ -1449,7 +1684,7 @@ function closeModal(): void {
 }
 
 function openQr(): void {
-  const url = state.tabs.find((t) => t.active)?.url || els.address?.value || HOME_URL;
+  const url = state.tabs.find((t) => t.active)?.url || els.address?.value || NEW_TAB_URL;
   openModal(t("qr.title"));
   try {
     const result = generateQr(url, "M");
@@ -1640,6 +1875,8 @@ function openMainMenu(): void {
     { label: t("menu.history"), run: () => void openHistory() },
     { label: t("menu.downloads"), run: () => void openDownloads() },
     { label: t("bookmark.add"), run: () => void bookmarkActive() },
+    { label: t("menu.inspect"), run: () => void toggleInspect() },
+    { label: t("menu.about"), run: () => void openAbout() },
     { label: t("menu.settings"), run: openSettings },
   ];
   els.modalBody.innerHTML = `<ul class="list"></ul>`;
@@ -1665,6 +1902,97 @@ async function bookmarkActive(): Promise<void> {
     void renderBookmarks();
   } catch (e) {
     console.error("[bookmark]", e);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// About + Inspect
+// ---------------------------------------------------------------------------
+
+const APP_VERSION_FALLBACK = "v1.0.2";
+
+/** About dialog: unified Hebrow mark, name, version, plain-text labels. */
+async function openAbout(): Promise<void> {
+  openModal(t("about.title"));
+  els.modalBody.innerHTML = `
+    <div class="about">
+      <span class="about__mark" aria-hidden="true">${icon("brandMark")}</span>
+      <p class="about__name">Hebrow</p>
+      <p class="about__version" id="about-version">${t("about.version", { v: APP_VERSION_FALLBACK })}</p>
+      <p class="about__tagline">${t("app.tagline")}</p>
+      <dl class="about__rows">
+        <div class="about__row">
+          <dt class="about__row-label">License</dt>
+          <dd class="about__row-value">MIT</dd>
+        </div>
+        <div class="about__row">
+          <dt class="about__row-label">Privacy</dt>
+          <dd class="about__row-value">Privacy-first by design</dd>
+        </div>
+      </dl>
+    </div>
+  `;
+  try {
+    const version = await invoke<string>("app_version");
+    const versionEl = document.querySelector("#about-version");
+    if (modalOpen && versionEl) {
+      versionEl.textContent = t("about.version", { v: version || APP_VERSION_FALLBACK });
+    }
+  } catch (e) {
+    console.error("[about] app_version failed:", e);
+  }
+}
+
+// Eruda: bundled offline (dynamic import chunk), loaded once on demand.
+let erudaInstance: ErudaApi | null = null;
+let erudaReady = false;
+let erudaOpen = false;
+let inspectBusy = false;
+
+async function loadEruda(): Promise<ErudaApi> {
+  if (erudaInstance) return erudaInstance;
+  const mod = (await import("eruda")) as unknown as { default?: ErudaApi };
+  erudaInstance = mod.default ?? (mod as unknown as ErudaApi);
+  return erudaInstance;
+}
+
+async function toggleInspect(): Promise<void> {
+  if (inspectBusy) return;
+  inspectBusy = true;
+  try {
+    if (isMobileViewport()) {
+      // Android / mobile WebView: bundled Eruda inspector. Native DevTools are
+      // never claimed here — Eruda is the inspector on this platform.
+      const eruda = await loadEruda();
+      if (!erudaReady) {
+        eruda.init({ tool: ["console", "elements", "network", "resources", "info"] });
+        erudaReady = true;
+        erudaOpen = true;
+        toast(t("inspect.on"));
+      } else if (erudaOpen) {
+        eruda.hide();
+        erudaOpen = false;
+        toast(t("inspect.off"));
+      } else {
+        eruda.show();
+        erudaOpen = true;
+        toast(t("inspect.on"));
+      }
+    } else {
+      // Desktop: native WebView DevTools for the active tab (the window is the
+      // feedback, so no success toast; errors surface as a toast).
+      const label = state.active;
+      if (!label) {
+        toast(t("common.error"));
+        return;
+      }
+      await invoke("toggle_devtools", { label });
+    }
+  } catch (e) {
+    toast(t("common.error"));
+    console.error("[inspect]", e);
+  } finally {
+    inspectBusy = false;
   }
 }
 

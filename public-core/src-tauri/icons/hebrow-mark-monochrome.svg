@@ -1,0 +1,6 @@
+<!-- Android 13+ themed-icon monochrome layer. Maskable: the white H on
+     transparent is used as an alpha mask and tinted by the launcher theme.
+     Single color (#FFFFFF), single geometry - do not add fills or gradients. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <path d="M144 128V384M368 128V384M144 256H368" fill="none" stroke="#FFFFFF" stroke-width="48" stroke-linecap="round"/>
+</svg>

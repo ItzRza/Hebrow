@@ -1,7 +1,8 @@
 /* ==========================================================================
    Hebrow — mobile browser shell
-   One bottom navigation bar (56px + safe-area) containing the compact
-   URL/search input, Back, Forward, tab counter and the ⋮ menu.
+   One bottom navigation bar (56px + safe-area): Back, Reload, the compact
+   URL/search omnibox (maximum horizontal width), Tabs and the menu button.
+   The expanded omnibox is a fixed overlay above the on-screen keyboard.
    Every colour and radius comes from design-tokens.css.
    ========================================================================== */
 
@@ -15,6 +16,8 @@
   font-family: var(--hebrow-font-sans);
   line-height: var(--hebrow-line-tight);
   -webkit-tap-highlight-color: transparent;
+  /* Keyboard-aware anchor for the expanded omnibox (see syncKeyboardHeight). */
+  --hebrow-keyboard-offset: max(env(keyboard-inset-height, 0px), var(--hebrow-keyboard-height, 0px));
 }
 
 .mobile-shell,
@@ -37,19 +40,12 @@
   touch-action: manipulation;
 }
 
+/* Icon geometry (1.5px stroke) lives in the SVG attributes from icon-set.ts;
+   only the render size is set here. */
 .mobile-shell svg {
   display: block;
   width: 22px;
   height: 22px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.mobile-shell .mobile-shell__dots {
-  stroke-width: 2.6;
 }
 
 /* --------------------------------------------------------------------------
@@ -67,7 +63,7 @@
   gap: 4px;
   min-height: calc(var(--hebrow-mobile-bar-h, 56px) + env(safe-area-inset-bottom, 0px));
   padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
-    env(safe-area-inset-left, 0px);
+    calc(8px + env(safe-area-inset-left, 0px));
   pointer-events: auto;
   background: var(--hebrow-toolbar);
   border-top: 1px solid var(--hebrow-border);
@@ -81,7 +77,6 @@
   flex: 1 1 auto;
   min-width: 0;
   height: 44px;
-  margin-inline-start: 8px;
   padding: 0 8px;
   background: var(--hebrow-surface);
   border: 1px solid var(--hebrow-border);
@@ -89,8 +84,9 @@
 }
 
 .mobile-shell .mobile-shell__omnibox:focus-within {
-  border-color: var(--hebrow-accent);
-  box-shadow: 0 0 0 3px var(--hebrow-accent-soft);
+  border-color: var(--hebrow-focus-border);
+  box-shadow: none;
+  transition: var(--hebrow-focus-transition);
 }
 
 .mobile-shell .mobile-shell__shield {
@@ -129,10 +125,6 @@
   -webkit-user-select: text;
   user-select: text;
 }
-.mobile-shell .mobile-shell__address:focus-visible {
-  outline: 2px solid var(--hebrow-focus-ring);
-  outline-offset: -2px;
-}
 
 .mobile-shell .mobile-shell__address::placeholder {
   color: var(--hebrow-muted);
@@ -168,12 +160,14 @@
   height: 44px;
   margin: 0;
   padding: 0;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: var(--hebrow-radius-control);
   background: transparent;
   color: var(--hebrow-muted);
   cursor: pointer;
-  transition: var(--hebrow-transition-control);
+  transition: transform var(--hebrow-duration-press) var(--hebrow-ease),
+    opacity var(--hebrow-duration-press) var(--hebrow-ease),
+    border-color var(--hebrow-duration-focus) var(--hebrow-ease);
 }
 
 .mobile-shell .mobile-shell__btn:last-child {
@@ -187,6 +181,8 @@
 .mobile-shell .mobile-shell__btn:active {
   background: var(--hebrow-active);
   color: var(--hebrow-text);
+  transform: scale(0.96);
+  opacity: 0.85;
 }
 
 .mobile-shell .mobile-shell__btn:disabled {
@@ -194,6 +190,7 @@
   opacity: 0.5;
   cursor: default;
   background: transparent;
+  transform: none;
 }
 
 .mobile-shell .mobile-shell__badge {
@@ -219,6 +216,157 @@
   display: none;
 }
 
+/* ---- in-omnibox clear button (44x44, visible while expanded) ---- */
+
+.mobile-shell .mobile-shell__icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--hebrow-radius-control);
+  background: transparent;
+  color: var(--hebrow-muted);
+  cursor: pointer;
+  transition: transform var(--hebrow-duration-press) var(--hebrow-ease),
+    opacity var(--hebrow-duration-press) var(--hebrow-ease),
+    border-color var(--hebrow-duration-focus) var(--hebrow-ease);
+}
+
+.mobile-shell .mobile-shell__icon:hover,
+.mobile-shell .mobile-shell__icon:active {
+  color: var(--hebrow-text);
+  background: var(--hebrow-hover);
+}
+
+.mobile-shell .mobile-shell__icon:active {
+  transform: scale(0.96);
+  opacity: 0.85;
+}
+
+.mobile-shell .mobile-shell__clear {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+}
+
+.mobile-shell .mobile-shell__clear[hidden] {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   Expanded omnibox panel (fixed overlay above the keyboard)
+   The bar DOM stays mounted and sized while expanded, so the content bounds
+   never change and no set_content_bounds IPC is emitted.
+   -------------------------------------------------------------------------- */
+
+.mobile-shell .mobile-shell__omni-panel {
+  --hebrow-ease-expand: cubic-bezier(0.22, 1, 0.36, 1);
+  --hebrow-duration-expand: 200ms;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: var(--hebrow-keyboard-offset);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(var(--hebrow-mobile-bar-h, 56px) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  pointer-events: auto;
+  background: var(--hebrow-toolbar);
+  border-top: 1px solid var(--hebrow-border);
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity var(--hebrow-duration-press) var(--hebrow-ease),
+    transform var(--hebrow-duration-press) var(--hebrow-ease);
+}
+
+.mobile-shell .mobile-shell__omni-panel[hidden] {
+  display: none;
+}
+
+.mobile-shell[data-omnibox="expanded"] .mobile-shell__omni-panel {
+  opacity: 1;
+  transform: none;
+  transition: opacity var(--hebrow-duration-expand) var(--hebrow-ease-expand),
+    transform var(--hebrow-duration-expand) var(--hebrow-ease-expand);
+}
+
+.mobile-shell .mobile-shell__omni-row {
+  display: flex;
+  align-items: center;
+  margin: 8px;
+}
+
+.mobile-shell .mobile-shell__omni-row .mobile-shell__omnibox {
+  width: 100%;
+}
+
+.mobile-shell .mobile-shell__suggest {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: min(40vh, 40dvh);
+  margin: 0;
+  padding: 0 8px 8px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mobile-shell .mobile-shell__suggest-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--hebrow-radius-control);
+  background: transparent;
+  color: var(--hebrow-text);
+  font-size: var(--hebrow-font-size-base);
+  text-align: start;
+  cursor: pointer;
+  transition: transform var(--hebrow-duration-press) var(--hebrow-ease),
+    opacity var(--hebrow-duration-press) var(--hebrow-ease),
+    border-color var(--hebrow-duration-focus) var(--hebrow-ease);
+}
+
+.mobile-shell .mobile-shell__suggest-row:hover,
+.mobile-shell .mobile-shell__suggest-row:active {
+  background: var(--hebrow-hover);
+}
+
+.mobile-shell .mobile-shell__suggest-row:active {
+  transform: scale(0.96);
+  opacity: 0.85;
+}
+
+.mobile-shell .mobile-shell__suggest-row.is-active {
+  background: var(--hebrow-hover);
+  border-color: var(--hebrow-border);
+}
+
+.mobile-shell .mobile-shell__suggest-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobile-shell .mobile-shell__suggest-sub {
+  color: var(--hebrow-muted);
+  font-size: var(--hebrow-font-size-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* --------------------------------------------------------------------------
    Sheets (tabs + overflow menu): edge-to-edge, 0 radius, safe-area aware
    -------------------------------------------------------------------------- */
@@ -241,6 +389,13 @@
   position: absolute;
   inset: 0;
   background: var(--hebrow-scrim);
+  opacity: 0;
+  transition: opacity var(--hebrow-duration-press) var(--hebrow-ease);
+}
+
+.mobile-shell .mobile-sheet.is-open .mobile-sheet__backdrop {
+  opacity: 1;
+  transition: opacity var(--hebrow-duration-expand) var(--hebrow-ease-expand);
 }
 
 .mobile-shell .mobile-sheet__panel {
@@ -256,6 +411,17 @@
   color: var(--hebrow-text);
   border-top: 1px solid var(--hebrow-border);
   border-radius: var(--hebrow-radius-bar);
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity var(--hebrow-duration-press) var(--hebrow-ease),
+    transform var(--hebrow-duration-press) var(--hebrow-ease);
+}
+
+.mobile-shell .mobile-sheet.is-open .mobile-sheet__panel {
+  opacity: 1;
+  transform: none;
+  transition: opacity var(--hebrow-duration-expand) var(--hebrow-ease-expand),
+    transform var(--hebrow-duration-expand) var(--hebrow-ease-expand);
 }
 
 .mobile-shell .mobile-sheet__head {
@@ -279,28 +445,6 @@
   margin-inline-start: 4px;
   color: var(--hebrow-muted);
   font-weight: var(--hebrow-weight-regular);
-}
-
-.mobile-shell .mobile-shell__icon {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--hebrow-radius-control);
-  background: transparent;
-  color: var(--hebrow-muted);
-  cursor: pointer;
-}
-
-.mobile-shell .mobile-shell__icon:hover,
-.mobile-shell .mobile-shell__icon:active {
-  color: var(--hebrow-text);
-  background: var(--hebrow-hover);
 }
 
 /* ---- new tab action ---- */
@@ -379,12 +523,20 @@
   gap: 8px;
   margin: 0;
   padding: 8px 4px 8px 12px;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 0;
   background: transparent;
   color: inherit;
   text-align: start;
   cursor: pointer;
+  transition: transform var(--hebrow-duration-press) var(--hebrow-ease),
+    opacity var(--hebrow-duration-press) var(--hebrow-ease),
+    border-color var(--hebrow-duration-focus) var(--hebrow-ease);
+}
+
+.mobile-shell .mobile-sheet__tab-main:active {
+  transform: scale(0.96);
+  opacity: 0.85;
 }
 
 .mobile-shell .mobile-sheet__tab-dot {
@@ -433,17 +585,25 @@
   min-height: 44px;
   margin: 0;
   padding: 0;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 0;
   background: transparent;
   color: var(--hebrow-muted);
   cursor: pointer;
+  transition: transform var(--hebrow-duration-press) var(--hebrow-ease),
+    opacity var(--hebrow-duration-press) var(--hebrow-ease),
+    border-color var(--hebrow-duration-focus) var(--hebrow-ease);
 }
 
 .mobile-shell .mobile-sheet__tab-close:hover,
 .mobile-shell .mobile-sheet__tab-close:active {
   color: var(--hebrow-text);
   background: var(--hebrow-hover);
+}
+
+.mobile-shell .mobile-sheet__tab-close:active {
+  transform: scale(0.96);
+  opacity: 0.85;
 }
 
 .mobile-shell .mobile-sheet__tab-close svg {
@@ -483,18 +643,26 @@
   min-height: 48px;
   margin: 0;
   padding: 8px 12px;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: var(--hebrow-radius-control);
   background: transparent;
   color: var(--hebrow-text);
   font-size: var(--hebrow-font-size-base);
   text-align: start;
   cursor: pointer;
+  transition: transform var(--hebrow-duration-press) var(--hebrow-ease),
+    opacity var(--hebrow-duration-press) var(--hebrow-ease),
+    border-color var(--hebrow-duration-focus) var(--hebrow-ease);
 }
 
 .mobile-shell .mobile-shell__menu-item:hover,
 .mobile-shell .mobile-shell__menu-item:active {
   background: var(--hebrow-hover);
+}
+
+.mobile-shell .mobile-shell__menu-item:active {
+  transform: scale(0.96);
+  opacity: 0.85;
 }
 
 .mobile-shell .mobile-shell__menu-icon {
@@ -538,29 +706,24 @@
 }
 
 /* --------------------------------------------------------------------------
-   Focus + reduced motion
+   Reduced motion: every state switch becomes instant.
    -------------------------------------------------------------------------- */
 
-.mobile-shell .mobile-shell__address:focus-visible,
-.mobile-shell .mobile-shell__btn:focus-visible,
-.mobile-shell .mobile-shell__icon:focus-visible,
-.mobile-shell .mobile-shell__action:focus-visible,
-.mobile-shell .mobile-shell__menu-item:focus-visible,
-.mobile-shell .mobile-sheet__tab-main:focus-visible,
-.mobile-shell .mobile-sheet__tab-close:focus-visible {
-  outline: 2px solid var(--hebrow-focus-ring);
-  outline-offset: 2px;
-}
-
-.mobile-shell .mobile-shell__address:focus-visible,
-.mobile-shell .mobile-sheet__tab-main:focus-visible,
-.mobile-shell .mobile-sheet__tab-close:focus-visible {
-  outline-offset: -2px;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .mobile-shell .mobile-shell__btn {
+  .mobile-shell .mobile-shell__btn:active,
+  .mobile-shell .mobile-shell__icon:active,
+  .mobile-shell .mobile-shell__menu-item:active,
+  .mobile-shell .mobile-sheet__tab-main:active,
+  .mobile-shell .mobile-sheet__tab-close:active,
+  .mobile-shell .mobile-shell__suggest-row:active {
+    transform: none;
     transition: none;
+  }
+  .mobile-shell__omni-panel,
+  .mobile-sheet__panel,
+  .mobile-sheet__backdrop {
+    transition: none !important;
+    transform: none !important;
   }
 }
 

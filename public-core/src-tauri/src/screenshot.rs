@@ -49,10 +49,11 @@ pub struct ScreenshotState {
 #[cfg(not(target_os = "android"))]
 fn capture_window() -> Result<(Vec<u8>, u32, u32), String> {
     let windows = xcap::Window::all().map_err(|e| e.to_string())?;
-    if let Some(w) = windows
-        .into_iter()
-        .find(|w| w.title().map(|t| t.to_lowercase().contains("hebrow")).unwrap_or(false))
-    {
+    if let Some(w) = windows.into_iter().find(|w| {
+        w.title()
+            .map(|t| t.to_lowercase().contains("hebrow"))
+            .unwrap_or(false)
+    }) {
         let img = w.capture_image().map_err(|e| e.to_string())?;
         let (width, height) = (img.width(), img.height());
         return Ok((img.into_raw(), width, height));
@@ -100,7 +101,12 @@ fn encode_webp(rgba: &[u8], w: u32, h: u32) -> Result<Vec<u8>, String> {
     let img = image::RgbaImage::from_raw(w, h, rgba.to_vec()).ok_or("invalid image buffer")?;
     let mut out = Vec::new();
     WebPEncoder::new_lossless(&mut out)
-        .write_image(img.as_raw(), img.width(), img.height(), ExtendedColorType::Rgba8)
+        .write_image(
+            img.as_raw(),
+            img.width(),
+            img.height(),
+            ExtendedColorType::Rgba8,
+        )
         .map_err(|e| e.to_string())?;
     Ok(out)
 }

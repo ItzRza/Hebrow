@@ -102,6 +102,7 @@ body,
   padding: 0 10px;
   min-width: 140px;
   max-width: 220px;
+  border: 1px solid transparent;
   border-radius: var(--hebrow-radius-control);
   background: transparent;
   color: var(--hebrow-text);
@@ -139,8 +140,13 @@ body,
 }
 
 .tab__favicon {
-  font-size: var(--hebrow-font-size-sm);
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+}
+.tab__favicon svg {
+  width: 14px;
+  height: 14px;
 }
 .tab__label {
   overflow: hidden;
@@ -155,10 +161,14 @@ body,
   justify-content: center;
   width: 20px;
   height: 20px;
-  font-size: var(--hebrow-font-size-xs);
+  border: 1px solid transparent;
   border-radius: var(--hebrow-radius-sm);
   color: var(--hebrow-muted);
   transition: opacity var(--hebrow-duration-fast) var(--hebrow-ease);
+}
+.tab__close svg {
+  width: 12px;
+  height: 12px;
 }
 .tab:hover .tab__close,
 .tab.is-active .tab__close {
@@ -185,6 +195,10 @@ body,
   background: var(--hebrow-hover);
   border-color: var(--hebrow-border);
   color: var(--hebrow-text);
+}
+.new-tab-btn svg {
+  width: 16px;
+  height: 16px;
 }
 .hebrow.is-left .new-tab-btn {
   width: 100%;
@@ -213,6 +227,22 @@ body,
   flex: 0 0 auto;
 }
 
+/* In-app header brand: the canonical blue/white H mark (20px). */
+.toolbar__brand {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 2px;
+}
+
+.toolbar__brand svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
 .nav {
   display: flex;
   gap: 2px;
@@ -235,6 +265,10 @@ body,
   background: var(--hebrow-hover);
   color: var(--hebrow-text);
 }
+.icon-btn svg {
+  width: 16px;
+  height: 16px;
+}
 
 .omnibox {
   display: flex;
@@ -249,14 +283,20 @@ body,
   margin: 0 auto;
 }
 .omnibox:focus-within {
-  border-color: var(--hebrow-accent);
-  box-shadow: 0 0 0 3px var(--hebrow-accent-soft);
+  border-color: var(--hebrow-focus-border);
+  box-shadow: none;
+  transition: var(--hebrow-focus-transition);
 }
 
 .ssl-badge {
-  font-size: var(--hebrow-font-size-sm);
   color: var(--hebrow-muted);
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+}
+.ssl-badge svg {
+  width: 14px;
+  height: 14px;
 }
 .ssl-badge.is-secure {
   color: var(--hebrow-text);
@@ -285,18 +325,21 @@ body,
   font-size: 0.95em;
   min-width: 0;
 }
-.address:focus-visible {
-  outline: 2px solid var(--hebrow-focus-ring);
-  outline-offset: -2px;
-}
 
 .blocked-counter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   flex: 0 0 auto;
   font-size: 0.8em;
   color: var(--hebrow-accent);
   padding: 2px 7px;
   border-radius: var(--hebrow-radius-sm);
   background: var(--hebrow-accent-soft);
+}
+.blocked-counter svg {
+  width: 14px;
+  height: 14px;
 }
 .blocked-counter.is-off {
   color: var(--hebrow-muted);
@@ -326,6 +369,7 @@ body,
 .bookmark-chip {
   font-size: 0.85em;
   padding: 2px 8px;
+  border: 1px solid transparent;
   border-radius: var(--hebrow-radius-control);
   background: transparent;
   cursor: pointer;
@@ -390,12 +434,6 @@ body,
   color: var(--hebrow-text);
   font-family: inherit;
   font-size: 1em;
-}
-.settings-search:focus-visible,
-.settings-lang:focus-visible,
-.settings-reset:focus-visible {
-  outline: 2px solid var(--hebrow-focus-ring);
-  outline-offset: 2px;
 }
 .settings-lang,
 .settings-reset {
@@ -483,11 +521,6 @@ body,
   font-family: inherit;
   font-size: 1em;
 }
-.sync-input:focus-visible {
-  border-color: var(--hebrow-accent);
-  outline: 2px solid var(--hebrow-focus-ring);
-  outline-offset: 2px;
-}
 .sync-actions {
   display: flex;
   flex-wrap: wrap;
@@ -560,17 +593,156 @@ body,
   font-family: inherit;
   max-width: 220px;
 }
-.setting-select:focus-visible,
-.setting-number:focus-visible,
-.setting-text:focus-visible {
-  outline: 2px solid var(--hebrow-focus-ring);
-  outline-offset: 2px;
-}
 .setting-number {
   width: 80px;
 }
 .setting-text {
   width: 180px;
+}
+
+/* ---- accent color picker (Settings -> Appearance) ---- */
+
+.accent-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 320px;
+}
+.accent-swatch {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--hebrow-radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+.accent-swatch__chip {
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--hebrow-border-strong);
+  border-radius: var(--hebrow-radius-sm);
+  background: var(--swatch, var(--hebrow-accent-fill));
+}
+.accent-swatch__check {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--hebrow-on-accent);
+  pointer-events: none;
+}
+.accent-swatch__check svg {
+  width: 16px;
+  height: 16px;
+}
+.accent-swatch[aria-checked="true"] .accent-swatch__check {
+  display: inline-flex;
+}
+.accent-custom {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: 4px;
+}
+.accent-custom__picker {
+  width: 32px;
+  height: 32px;
+  padding: 2px;
+  border: 1px solid var(--hebrow-border);
+  border-radius: var(--hebrow-radius-sm);
+  background: var(--hebrow-surface);
+  cursor: pointer;
+}
+.accent-custom__hex {
+  width: 92px;
+  min-height: var(--hebrow-control-h);
+  padding: 0 8px;
+  border: 1px solid var(--hebrow-border);
+  border-radius: var(--hebrow-radius-control);
+  background: var(--hebrow-surface);
+  color: var(--hebrow-text);
+  font-family: var(--hebrow-font-mono);
+  font-size: 0.9em;
+}
+html[data-shell="mobile"] .accent-swatch {
+  width: var(--hebrow-touch-target);
+  height: var(--hebrow-touch-target);
+}
+html[data-shell="mobile"] .accent-swatch__chip {
+  width: 28px;
+  height: 28px;
+}
+html[data-shell="mobile"] .accent-custom__picker {
+  width: var(--hebrow-touch-target);
+  height: var(--hebrow-touch-target);
+}
+html[data-shell="mobile"] .accent-custom__hex {
+  min-height: var(--hebrow-touch-target);
+  font-size: var(--hebrow-font-size-lg);
+}
+
+/* ---- About dialog ---- */
+
+.about {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0 4px;
+  text-align: center;
+}
+.about__mark {
+  width: 48px;
+  height: 48px;
+}
+.about__mark svg {
+  width: 48px;
+  height: 48px;
+}
+.about__name {
+  margin: 4px 0 0;
+  font-size: 1.25em;
+  font-weight: var(--hebrow-weight-bold);
+}
+.about__version {
+  margin: 0;
+  color: var(--hebrow-muted);
+  font-size: 0.9em;
+}
+.about__tagline {
+  margin: 0;
+  color: var(--hebrow-muted);
+  font-size: 0.82em;
+}
+.about__rows {
+  width: 100%;
+  margin-top: 10px;
+}
+.about__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 4px;
+  border-top: 1px solid var(--hebrow-border);
+  font-size: 0.85em;
+}
+.about__row dt,
+.about__row-label {
+  color: var(--hebrow-muted);
+}
+.about__row dd,
+.about__row-value {
+  margin: 0;
+  font-weight: var(--hebrow-weight-semibold);
 }
 
 /* Toggle switch: 36x20 track with 6px radius, 14px knob with 4px radius. */
@@ -618,8 +790,8 @@ body,
   transform: translateX(16px);
 }
 .toggle input:focus-visible + .toggle__slider {
-  outline: 2px solid var(--hebrow-focus-ring);
-  outline-offset: 2px;
+  border-color: var(--hebrow-focus-border);
+  transition: var(--hebrow-focus-transition);
 }
 
 /* Modal */
@@ -676,6 +848,7 @@ body,
   gap: 2px;
   min-height: 36px;
   padding: 9px 10px;
+  border: 1px solid transparent;
   border-radius: var(--hebrow-radius-control);
   cursor: pointer;
 }
@@ -816,10 +989,19 @@ body,
   gap: 10px;
   padding: 14px 16px;
   border-bottom: 1px solid var(--hebrow-border);
+  transition: var(--hebrow-focus-transition);
+}
+.cmdp__search:focus-within {
+  border-bottom-color: var(--hebrow-focus-border);
 }
 .cmdp__search-icon {
   color: var(--hebrow-muted);
-  font-weight: var(--hebrow-weight-bold);
+  display: inline-flex;
+  align-items: center;
+}
+.cmdp__search-icon svg {
+  width: 16px;
+  height: 16px;
 }
 .cmdp__input {
   flex: 1 1 auto;
@@ -828,10 +1010,6 @@ body,
   color: var(--hebrow-text);
   font-family: inherit;
   font-size: 1.05em;
-}
-.cmdp__input:focus-visible {
-  outline: 2px solid var(--hebrow-focus-ring);
-  outline-offset: 2px;
 }
 .cmdp__esc {
   font-size: 0.7em;
@@ -858,6 +1036,7 @@ body,
   gap: 10px;
   min-height: 36px;
   padding: 8px 10px;
+  border: 1px solid transparent;
   border-radius: var(--hebrow-radius-control);
   cursor: pointer;
 }
@@ -867,8 +1046,15 @@ body,
 .cmdp__icon {
   flex: 0 0 auto;
   width: 20px;
-  text-align: center;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: var(--hebrow-muted);
+}
+.cmdp__icon svg {
+  width: 16px;
+  height: 16px;
 }
 .cmdp__body {
   display: flex;
@@ -916,6 +1102,10 @@ body,
   background: var(--hebrow-surface);
   border: 1px solid var(--hebrow-border);
   border-radius: var(--hebrow-radius-card);
+}
+.boot__mark svg {
+  width: 40px;
+  height: 40px;
 }
 .boot__title {
   font-size: 1.5rem;
@@ -1072,6 +1262,17 @@ html[data-shell="mobile"] .toast {
   flex: 0 0 auto;
   padding: 20px 24px 0;
 }
+.onb__mark {
+  display: block;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 8px;
+  color: var(--hebrow-text);
+}
+.onb__mark svg {
+  width: 32px;
+  height: 32px;
+}
 .onb__status {
   margin: 0 0 4px;
   font-size: var(--hebrow-font-size-sm);
@@ -1195,8 +1396,8 @@ html[data-shell="mobile"] .toast {
   cursor: pointer;
 }
 .onb-card:has(input:focus-visible) {
-  outline: 2px solid var(--hebrow-focus-ring);
-  outline-offset: 2px;
+  border-color: var(--hebrow-focus-border);
+  transition: var(--hebrow-focus-transition);
 }
 .onb-card__foot {
   display: flex;
@@ -1208,8 +1409,13 @@ html[data-shell="mobile"] .toast {
 }
 .onb-card__check {
   visibility: hidden;
+  display: inline-flex;
+  align-items: center;
   color: var(--hebrow-accent);
-  font-weight: var(--hebrow-weight-bold);
+}
+.onb-card__check svg {
+  width: 16px;
+  height: 16px;
 }
 .onb-card.is-selected .onb-card__check {
   visibility: visible;
@@ -1369,12 +1575,18 @@ html[data-shell="mobile"] .toast {
   cursor: pointer;
 }
 .onb-engine:has(input:focus-visible) {
-  outline: 2px solid var(--hebrow-focus-ring);
-  outline-offset: 2px;
+  border-color: var(--hebrow-focus-border);
+  transition: var(--hebrow-focus-transition);
 }
 .onb-engine__check {
   visibility: hidden;
+  display: inline-flex;
+  align-items: center;
   color: var(--hebrow-accent);
+}
+.onb-engine__check svg {
+  width: 16px;
+  height: 16px;
 }
 .onb-engine.is-selected .onb-engine__check {
   visibility: visible;
@@ -1403,11 +1615,6 @@ html[data-shell="mobile"] .toast {
   color: var(--hebrow-text);
   font-family: inherit;
   font-size: 1em;
-}
-.onb__input:focus-visible {
-  border-color: var(--hebrow-accent);
-  outline: 2px solid var(--hebrow-focus-ring);
-  outline-offset: 2px;
 }
 .onb__actions {
   display: flex;

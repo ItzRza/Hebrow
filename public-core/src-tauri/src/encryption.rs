@@ -66,7 +66,10 @@ pub fn derive_key(master_password: &str, salt: &[u8]) -> Result<[u8; KEY_LEN], C
 }
 
 /// E2EE encrypt with a master password (generates a fresh random salt).
-pub fn encrypt_with_password(plaintext: &[u8], password: &str) -> Result<EncryptedBlob, CryptoError> {
+pub fn encrypt_with_password(
+    plaintext: &[u8],
+    password: &str,
+) -> Result<EncryptedBlob, CryptoError> {
     let salt = osrng_bytes::<SALT_LEN>();
     let mut key = derive_key(password, &salt)?;
     let blob = encrypt_with_key_impl(plaintext, &key, &salt)?;
@@ -94,7 +97,11 @@ pub fn decrypt_with_key(blob: &EncryptedBlob, key: &[u8]) -> Result<Vec<u8>, Cry
     decrypt_with_key_impl(blob, key)
 }
 
-fn encrypt_with_key_impl(plaintext: &[u8], key: &[u8], salt: &[u8]) -> Result<EncryptedBlob, CryptoError> {
+fn encrypt_with_key_impl(
+    plaintext: &[u8],
+    key: &[u8],
+    salt: &[u8],
+) -> Result<EncryptedBlob, CryptoError> {
     let cipher = Aes256Gcm::new_from_slice(key).map_err(|_| CryptoError::InvalidKey)?;
     let nonce_bytes = osrng_bytes::<NONCE_LEN>();
     let nonce = Nonce::from_slice(&nonce_bytes);
@@ -123,7 +130,11 @@ fn decrypt_with_key_impl(blob: &EncryptedBlob, key: &[u8]) -> Result<Vec<u8>, Cr
 pub fn sha256_hex(data: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(data);
-    hasher.finalize().iter().map(|b| format!("{b:02x}")).collect()
+    hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 // ---------------------------------------------------------------------------

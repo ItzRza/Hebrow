@@ -52,6 +52,9 @@ Desktop.ini
 .vscode/
 *.swp
 
+# ---- Agent tooling ----
+.opencode/
+
 # ---- Build artifacts ----
 *.exe
 *.msi

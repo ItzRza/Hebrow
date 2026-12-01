@@ -18,10 +18,17 @@ export type SettingsCategory =
   | "network"
   | "shortcuts";
 
-export type SettingType = "boolean" | "number" | "string" | "select";
+export type SettingType = "boolean" | "number" | "string" | "select" | "color";
 
 export interface SettingOption {
   value: string;
+  labelKey: string;
+}
+
+/** Accent preset for the `color` setting type (value id + hex + label key). */
+export interface AccentPreset {
+  value: string;
+  hex: string;
   labelKey: string;
 }
 
@@ -38,6 +45,7 @@ export interface SettingDefinition {
   /** English description. */
   desc?: string;
   options?: SettingOption[];
+  presets?: AccentPreset[];
   min?: number;
   max?: number;
   step?: number;
@@ -64,6 +72,19 @@ export const SETTINGS: SettingDefinition[] = [
     { value: "light", labelKey: "settings.theme.light" },
     { value: "system", labelKey: "settings.theme.system" },
   ] },
+  {
+    id: "accentColor", category: "appearance", type: "color",
+    default: "royal-blue", defaultOn: true,
+    label: "Accent color",
+    desc: "Highlight color for selection, links and active controls. Presets or any hex value.",
+    presets: [
+      { value: "slate", hex: "#475569", labelKey: "settings.accent.slate" },
+      { value: "royal-blue", hex: "#2563EB", labelKey: "settings.accent.royalBlue" },
+      { value: "emerald", hex: "#059669", labelKey: "settings.accent.emerald" },
+      { value: "amber", hex: "#D97706", labelKey: "settings.accent.amber" },
+      { value: "crimson", hex: "#DC2626", labelKey: "settings.accent.crimson" },
+    ],
+  },
   { id: "borderRadius", category: "appearance", type: "number", default: 8, min: 0, max: 8, label: "Border radius" },
   { id: "tabLayout", category: "appearance", type: "select", default: "top", label: "Tab layout", desc: "Top horizontal tabs, or Arc-style left vertical sidebar.", options: [
     { value: "top", labelKey: "settings.tabLayout.top" },

@@ -8,7 +8,9 @@
 #[cfg(target_os = "windows")]
 pub fn is_debugger_present() -> bool {
     unsafe {
-        use windows_sys::Win32::System::Diagnostics::Debug::{CheckRemoteDebuggerPresent, IsDebuggerPresent};
+        use windows_sys::Win32::System::Diagnostics::Debug::{
+            CheckRemoteDebuggerPresent, IsDebuggerPresent,
+        };
         use windows_sys::Win32::System::Threading::GetCurrentProcess;
 
         if IsDebuggerPresent() != 0 {

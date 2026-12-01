@@ -1,6 +1,6 @@
 [package]
 name = "hebrow"
-version = "1.0.1"
+version = "1.0.2"
 description = "Hebrow — ultra-lightweight, privacy-first web browser"
 authors = ["Hebrow Contributors"]
 license = "MIT"
@@ -20,7 +20,9 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 # `unstable` unlocks the multi-webview API (WebviewBuilder / Window::add_child).
-tauri = { version = "2", features = ["unstable"] }
+# `devtools` keeps the native WebView inspector (Webview::open_devtools) available
+# in release builds on desktop (used by the `toggle_devtools` command).
+tauri = { version = "2", features = ["unstable", "devtools"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
@@ -53,6 +55,12 @@ windows-sys = { version = "0.52", features = [
   "Win32_System_Diagnostics_Debug",
   "Win32_System_Threading",
 ] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+# JNI escape hatch used to lay out the shared Android page surface
+# (PlatformWebview::jni_handle -> ViewGroup$LayoutParams / View translation).
+# Version must match wry's jni (0.21) so the JNI types unify.
+jni = "0.21"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 # OS-level screen/window capture, screenshot encoding, and clipboard (desktop only).

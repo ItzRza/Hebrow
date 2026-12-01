@@ -252,15 +252,16 @@ fn cosmetic_for(engine: &Engine, url: &str) -> Option<CosmeticPayload> {
 static HOSTS: OnceLock<Vec<String>> = OnceLock::new();
 
 fn blocked_domains() -> &'static [String] {
-    HOSTS.get_or_init(|| {
-        STARTER_HOSTS
-            .lines()
-            .map(|l| l.trim())
-            .filter(|l| !l.is_empty() && !l.starts_with('#'))
-            .map(|l| l.to_ascii_lowercase())
-            .collect()
-    })
-    .as_slice()
+    HOSTS
+        .get_or_init(|| {
+            STARTER_HOSTS
+                .lines()
+                .map(|l| l.trim())
+                .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                .map(|l| l.to_ascii_lowercase())
+                .collect()
+        })
+        .as_slice()
 }
 
 /// Custom YouTube / video ad-skipper. Clicks "Skip Ad" buttons and fast-forwards

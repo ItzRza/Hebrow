@@ -1,0 +1,8 @@
+{
+  "default": "hebrow-mark.svg",
+  "bg_color": "#2563EB",
+  "android_bg": "hebrow-mark-bg.svg",
+  "android_fg": "hebrow-mark-fg.svg",
+  "android_fg_scale": 85,
+  "android_monochrome": "hebrow-mark-monochrome.svg"
+}

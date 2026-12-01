@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <title>New Tab</title>
+    <style>
+      /* Hebrow New Tab — self-contained, no external assets, no emoji. */
+      :root {
+        color-scheme: dark;
+        --bg: #121214;
+        --surface: #1c1c1f;
+        --border: #27272a;
+        --text: #f4f4f5;
+        --muted: #a1a1aa;
+        --focus-border: #3f3f46;
+        --tile-radius: 6px;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          color-scheme: light;
+          --bg: #f4f4f6;
+          --surface: #ffffff;
+          --border: #e4e4e7;
+          --text: #18181b;
+          --muted: #52525b;
+          --focus-border: #a1a1aa;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Segoe UI", "Inter", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .wrap {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 24px;
+        padding: 32px 20px calc(32px + env(safe-area-inset-bottom, 0px));
+        text-align: center;
+      }
+      .mark {
+        width: 64px;
+        height: 64px;
+        display: block;
+      }
+      .wordmark {
+        margin: -12px 0 0;
+        font-size: 1.5rem;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+      }
+      .hint {
+        margin: -14px 0 0;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+      .search {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: min(560px, 100%);
+        padding: 6px 6px 6px 16px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+      }
+      .search:focus-within {
+        border-color: var(--focus-border);
+      }
+      .search svg {
+        flex: 0 0 auto;
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: var(--muted);
+        stroke-width: 1.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .search input {
+        flex: 1 1 auto;
+        min-width: 0;
+        height: 44px;
+        border: 0;
+        background: transparent;
+        color: var(--text);
+        font: inherit;
+        font-size: 1rem;
+      }
+      .search input:focus-visible {
+        outline: none;
+      }
+      .search input::placeholder {
+        color: var(--muted);
+      }
+      .search button {
+        flex: 0 0 auto;
+        height: 44px;
+        padding: 0 20px;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        background: #2563eb;
+        color: #ffffff;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .search button:focus-visible {
+        outline: none;
+        border-color: var(--focus-border);
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        width: min(560px, 100%);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .tiles a {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 88px;
+        padding: 12px 8px;
+        border: 1px solid var(--border);
+        border-radius: var(--tile-radius);
+        background: var(--surface);
+        color: var(--text);
+        font-size: 0.82rem;
+        text-decoration: none;
+      }
+      .tiles a:hover {
+        border-color: var(--focus-border);
+      }
+      .tiles a:focus-visible {
+        outline: none;
+        border-color: var(--focus-border);
+      }
+      .tiles svg {
+        width: 22px;
+        height: 22px;
+        fill: none;
+        stroke: var(--muted);
+        stroke-width: 1.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      @media (max-width: 480px) {
+        .tiles {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <!-- Canonical Hebrow mark: 512 grid, rounded square #2563EB, white H. -->
+      <svg class="mark" viewBox="0 0 512 512" role="img" aria-label="Hebrow">
+        <rect width="512" height="512" rx="112" fill="#2563EB" />
+        <path d="M144 128V384M368 128V384M144 256H368" fill="none" stroke="#FFFFFF" stroke-width="48" stroke-linecap="round" />
+      </svg>
+      <h1 class="wordmark">Hebrow</h1>
+      <p class="hint">Private, lightweight browsing. Your data stays yours.</p>
+
+      <form class="search" action="https://duckduckgo.com/" method="get" role="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-3.8-3.8" />
+        </svg>
+        <input type="text" name="q" placeholder="Search DuckDuckGo or enter address" aria-label="Search DuckDuckGo" autocomplete="off" spellcheck="false" />
+        <button type="submit">Search</button>
+      </form>
+
+      <ul class="tiles">
+        <li>
+          <a href="https://duckduckgo.com/">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-3.8-3.8" />
+            </svg>
+            DuckDuckGo
+          </a>
+        </li>
+        <li>
+          <a href="https://www.wikipedia.org/">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M3 12h18" />
+              <path d="M12 3a13 13 0 0 0 0 18 13 13 0 0 0 0-18" />
+            </svg>
+            Wikipedia
+          </a>
+        </li>
+        <li>
+          <a href="https://github.com/">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1" />
+              <rect x="14" y="3.5" width="6.5" height="6.5" rx="1" />
+              <rect x="3.5" y="14" width="6.5" height="6.5" rx="1" />
+              <path d="M14 14h3v3h-3z" />
+              <path d="M20.5 14v3" />
+              <path d="M14 20.5h3" />
+            </svg>
+            GitHub
+          </a>
+        </li>
+        <li>
+          <a href="https://www.openstreetmap.org/">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M3 12h18" />
+              <path d="M12 3a13 13 0 0 0 0 18 13 13 0 0 0 0-18" />
+            </svg>
+            OpenStreetMap
+          </a>
+        </li>
+      </ul>
+    </main>
+  </body>
+</html>

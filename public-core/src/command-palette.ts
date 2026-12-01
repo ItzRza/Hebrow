@@ -4,6 +4,7 @@
 // entries dynamically (tabs, history, bookmarks, settings toggles, actions).
 
 import { t } from "./i18n";
+import { icon } from "./icon-set";
 
 export interface Command {
   id: string;
@@ -11,7 +12,7 @@ export interface Command {
   subtitle?: string;
   /** i18n key of the group heading. */
   group: string;
-  /** Optional leading glyph. */
+  /** Optional leading icon markup (inline SVG from icon-set.ts). */
   icon?: string;
   run: () => void;
   keywords?: string;
@@ -37,7 +38,7 @@ export class CommandPalette {
       <div class="cmdp__overlay"></div>
       <div class="cmdp__panel">
         <div class="cmdp__search">
-          <span class="cmdp__search-icon">⌘</span>
+          <span class="cmdp__search-icon">${icon("search")}</span>
           <input class="cmdp__input" type="text" placeholder="${t("cmd.placeholder")}" autocomplete="off" spellcheck="false" />
           <kbd class="cmdp__esc">ESC</kbd>
         </div>
@@ -150,7 +151,7 @@ export class CommandPalette {
         item.className = "cmdp__item" + (index === this.selected ? " is-active" : "");
         item.dataset.index = String(index);
         item.innerHTML = `
-          <span class="cmdp__icon">${c.icon ?? "·"}</span>
+          <span class="cmdp__icon">${c.icon ?? ""}</span>
           <span class="cmdp__body">
             <span class="cmdp__title">${escapeHtml(c.title)}</span>
             ${c.subtitle ? `<span class="cmdp__subtitle">${escapeHtml(c.subtitle)}</span>` : ""}

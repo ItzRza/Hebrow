@@ -141,7 +141,9 @@ impl Store {
     pub fn history(&self, limit: u32) -> Result<Vec<HistoryEntry>, String> {
         let conn = self.conn.lock().unwrap();
         let mut stmt = conn
-            .prepare("SELECT id, url, title, visited_at FROM history ORDER BY visited_at DESC LIMIT ?1")
+            .prepare(
+                "SELECT id, url, title, visited_at FROM history ORDER BY visited_at DESC LIMIT ?1",
+            )
             .map_err(|e| e.to_string())?;
         let rows = stmt
             .query_map(params![limit], |row| {
@@ -166,7 +168,12 @@ impl Store {
 
     // ---- bookmarks --------------------------------------------------------
 
-    pub fn add_bookmark(&self, url: &str, title: &str, folder: Option<&str>) -> Result<i64, String> {
+    pub fn add_bookmark(
+        &self,
+        url: &str,
+        title: &str,
+        folder: Option<&str>,
+    ) -> Result<i64, String> {
         let conn = self.conn.lock().unwrap();
         conn.execute(
             "INSERT INTO bookmarks (url, title, folder, created_at) VALUES (?1, ?2, ?3, ?4)",
@@ -186,7 +193,9 @@ impl Store {
     pub fn bookmarks(&self) -> Result<Vec<Bookmark>, String> {
         let conn = self.conn.lock().unwrap();
         let mut stmt = conn
-            .prepare("SELECT id, url, title, folder, created_at FROM bookmarks ORDER BY created_at DESC")
+            .prepare(
+                "SELECT id, url, title, folder, created_at FROM bookmarks ORDER BY created_at DESC",
+            )
             .map_err(|e| e.to_string())?;
         let rows = stmt
             .query_map([], |row| {
@@ -205,7 +214,13 @@ impl Store {
 
     // ---- downloads --------------------------------------------------------
 
-    pub fn add_download(&self, url: &str, path: &str, status: &str, bytes: i64) -> Result<i64, String> {
+    pub fn add_download(
+        &self,
+        url: &str,
+        path: &str,
+        status: &str,
+        bytes: i64,
+    ) -> Result<i64, String> {
         let conn = self.conn.lock().unwrap();
         conn.execute(
             "INSERT INTO downloads (url, path, status, bytes, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -247,7 +262,10 @@ pub fn history_add(store: State<'_, Store>, url: String, title: String) -> Resul
 }
 
 #[tauri::command]
-pub fn history_list(store: State<'_, Store>, limit: Option<u32>) -> Result<Vec<HistoryEntry>, String> {
+pub fn history_list(
+    store: State<'_, Store>,
+    limit: Option<u32>,
+) -> Result<Vec<HistoryEntry>, String> {
     store.history(limit.unwrap_or(500))
 }
 
@@ -288,7 +306,10 @@ pub fn download_add(
 }
 
 #[tauri::command]
-pub fn download_list(store: State<'_, Store>, limit: Option<u32>) -> Result<Vec<DownloadInfo>, String> {
+pub fn download_list(
+    store: State<'_, Store>,
+    limit: Option<u32>,
+) -> Result<Vec<DownloadInfo>, String> {
     store.downloads(limit.unwrap_or(200))
 }
 

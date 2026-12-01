@@ -4,8 +4,8 @@
 // Linux:   writes `~/.config/autostart/hebrow.desktop`.
 // Other:   unsupported (Android has no autostart concept).
 
-use std::path::PathBuf;
 use serde::Serialize;
+use std::path::PathBuf;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct AutostartStatus {
@@ -43,7 +43,10 @@ pub fn disable() -> Result<(), String> {
 
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     let key = hkcu
-        .open_subkey_with_flags(r"Software\Microsoft\Windows\CurrentVersion\Run", KEY_SET_VALUE)
+        .open_subkey_with_flags(
+            r"Software\Microsoft\Windows\CurrentVersion\Run",
+            KEY_SET_VALUE,
+        )
         .map_err(|e| e.to_string())?;
     match key.delete_value("Hebrow") {
         Ok(()) => Ok(()),
