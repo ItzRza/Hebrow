@@ -1,6 +1,6 @@
 [package]
 name = "hebrow"
-version = "1.0.0"
+version = "1.0.1"
 description = "Hebrow — ultra-lightweight, privacy-first web browser"
 authors = ["Hebrow Contributors"]
 license = "MIT"

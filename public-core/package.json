@@ -1,7 +1,7 @@
 {
   "name": "hebrow",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Hebrow — ultra-lightweight privacy-first web browser shell UI",
   "license": "MIT",
   "type": "module",

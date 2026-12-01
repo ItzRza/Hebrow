@@ -74,7 +74,7 @@ Verify a download with:
 
 ```bash
 gpg --import public-signing-key.asc
-gpg --verify Hebrow_1.0.0_amd64.AppImage.asc Hebrow_1.0.0_amd64.AppImage
+gpg --verify Hebrow_1.0.1_amd64.AppImage.asc Hebrow_1.0.1_amd64.AppImage
 sha256sum -c SHA256SUMS.txt
 gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt
 ```

@@ -33,6 +33,13 @@ import {
 } from "./sync";
 import { qrToSvg, matrixToPngDataUrl, generateQr } from "./qr";
 import { CommandPalette, type Command } from "./command-palette";
+import {
+  MobileShell,
+  isAndroid,
+  isMobileViewport,
+  type MobileShellOptions,
+} from "./mobile-shell";
+import { isOnboardingActive, needsOnboarding, startOnboarding } from "./onboarding";
 import type {
   AdblockStats,
   AutostartStatus,
@@ -80,35 +87,74 @@ let syncStatusText = "";
 // hidden behind the native view). Overlays are reference-counted.
 let overlayDepth = 0;
 
+// Shell mode is resolved once, before the first paint. Android is mobile at
+// any width; other platforms use the 768px breakpoint.
+type ShellMode = "desktop" | "mobile";
+let shellMode: ShellMode = "desktop";
+let mobile: MobileShell | null = null;
+let shortcutsBound = false;
+let boundsFrame = 0;
+let lastBoundsKey = "";
+let systemThemeBound = false;
+let mobileDesktopSite = (() => {
+  try {
+    return sessionStorage.getItem("hebrow.desktopSite") === "1";
+  } catch {
+    return false;
+  }
+})();
+
 // ---------------------------------------------------------------------------
-// DOM references (populated by buildShell)
+// DOM references (populated by buildDesktopShell / buildMobileShell)
 // ---------------------------------------------------------------------------
 
 let els: {
   chrome: HTMLElement;
-  sidebar: HTMLElement;
-  toolbar: HTMLElement;
-  tabs: HTMLElement;
-  newTabBtn: HTMLElement;
-  back: HTMLElement;
-  forward: HTMLElement;
-  reload: HTMLElement;
-  home: HTMLElement;
-  sslBadge: HTMLElement;
-  engineSelect: HTMLSelectElement;
-  address: HTMLInputElement;
-  blockedCounter: HTMLElement;
-  qrBtn: HTMLElement;
-  screenshotBtn: HTMLElement;
-  menuBtn: HTMLElement;
-  bookmarksBar: HTMLElement;
   settingsPanel: HTMLElement;
   settingsBody: HTMLElement;
   modal: HTMLElement;
   modalBody: HTMLElement;
   toast: HTMLElement;
-  statusBar: HTMLElement;
+  // Desktop-only chrome. Mobile leaves these absent.
+  sidebar?: HTMLElement;
+  toolbar?: HTMLElement;
+  tabs?: HTMLElement;
+  newTabBtn?: HTMLElement;
+  back?: HTMLElement;
+  forward?: HTMLElement;
+  reload?: HTMLElement;
+  home?: HTMLElement;
+  sslBadge?: HTMLElement;
+  engineSelect?: HTMLSelectElement;
+  address?: HTMLInputElement;
+  blockedCounter?: HTMLElement;
+  qrBtn?: HTMLElement;
+  screenshotBtn?: HTMLElement;
+  menuBtn?: HTMLElement;
+  bookmarksBar?: HTMLElement;
+  statusBar?: HTMLElement;
 };
+
+const DESKTOP_ONLY_SETTINGS = new Set([
+  "tabLayout",
+  "tabPreviewThumbnails",
+  "tabPreviewOnHover",
+  "compactMode",
+  "showBookmarksBar",
+  "showHomeButton",
+  "showStatusBar",
+  "splitView",
+  "splitViewRatio",
+  "ramHud",
+  "cpuHud",
+  "screenshotTool",
+  "regionCapture",
+  "autostart",
+  "mouseGestures",
+  "gestureSensitivity",
+  "customWallpaper",
+  "wallpaperOpacity",
+]);
 
 // ---------------------------------------------------------------------------
 // Boot
@@ -116,25 +162,103 @@ let els: {
 
 export async function startApp(): Promise<void> {
   initLocale();
+  shellMode = detectShellMode();
+  document.documentElement.dataset.shell = shellMode;
+
   buildShell();
   applyTheme();
   applyCssVars();
   applyLayout();
   initPalette();
+  if (shellMode === "desktop") initShortcuts();
   initEvents();
-  initShortcuts();
   initPolling();
 
   // Restore the engine + locale from storage.
-  els.engineSelect.value = state.engine;
+  if (els.engineSelect) els.engineSelect.value = state.engine;
 
   await refreshTabs();
   measureAndReportBounds();
+  installResizeHandlers();
+  initShellModeWatcher();
 
-  window.addEventListener("resize", measureAndReportBounds);
+  if (needsOnboarding()) {
+    startOnboarding({
+      getInitialTheme: () => getSetting<string>("theme"),
+      getInitialEngine: () => state.engine,
+      getInitialBlocker: () => getSetting<boolean>("adblock") !== false,
+      setTheme: (theme) => {
+        setSetting("theme", theme);
+        applyTheme();
+      },
+      setEngine: (engine) => {
+        state.engine = engine;
+        localStorage.setItem("hebrow.engine", engine);
+        if (els.engineSelect) els.engineSelect.value = engine;
+      },
+      setBlocker: (enabled) => {
+        setSetting("adblock", enabled);
+        setSetting("trackerShield", enabled);
+        setSetting("cosmeticFiltering", enabled);
+        invoke("set_adblock_enabled", { enabled }).catch(() => undefined);
+      },
+      applyTheme,
+      setMasterPassword: (password) => {
+        syncMasterPassword = password;
+      },
+      onOverlayChange: (open) => {
+        if (open) pushOverlay();
+        else popOverlay();
+      },
+      onDone: () => {
+        syncShellMode();
+        toast("You're all set");
+        scheduleMeasure();
+      },
+    });
+  }
+}
+
+function detectShellMode(): ShellMode {
+  return isMobileViewport() ? "mobile" : "desktop";
 }
 
 function buildShell(): void {
+  if (shellMode === "mobile") buildMobileShell();
+  else buildDesktopShell();
+}
+
+/** Shared settings/modal/toast markup used by both shells (one DOM at a time). */
+function shellOverlaysMarkup(): string {
+  return `
+    <div class="settings-panel" id="settings-panel" hidden>
+      <div class="settings-panel__head">
+        <span class="settings-panel__title">${t("settings.title")}</span>
+        <button class="icon-btn" id="settings-close" aria-label="${t("settings.close")}">✕</button>
+      </div>
+      <div class="settings-panel__tools">
+        <input class="settings-search" id="settings-search" type="text" placeholder="${t("settings.search")}" />
+        <select class="settings-lang" id="settings-lang"></select>
+        <button class="settings-reset" id="settings-reset">${t("settings.reset")}</button>
+      </div>
+      <div class="settings-body" id="settings-body"></div>
+    </div>
+
+    <div class="modal" id="modal" hidden>
+      <div class="modal__card">
+        <div class="modal__head">
+          <span class="modal__title" id="modal-title"></span>
+          <button class="icon-btn" id="modal-close" aria-label="${t("common.cancel")}">✕</button>
+        </div>
+        <div class="modal__body" id="modal-body"></div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" hidden></div>
+  `;
+}
+
+function buildDesktopShell(): void {
   const app = document.getElementById("app")!;
   app.innerHTML = `
     <div class="hebrow ${getSetting("tabLayout") === "left" ? "is-left" : ""}">
@@ -165,31 +289,7 @@ function buildShell(): void {
         <div class="bookmarks-bar" id="bookmarks-bar"></div>
         <div class="status-bar" id="status-bar" hidden></div>
       </div>
-
-      <div class="settings-panel" id="settings-panel" hidden>
-        <div class="settings-panel__head">
-          <span class="settings-panel__title">${t("settings.title")}</span>
-          <button class="icon-btn" id="settings-close">✕</button>
-        </div>
-        <div class="settings-panel__tools">
-          <input class="settings-search" id="settings-search" type="text" placeholder="${t("settings.search")}" />
-          <select class="settings-lang" id="settings-lang"></select>
-          <button class="settings-reset" id="settings-reset">${t("settings.reset")}</button>
-        </div>
-        <div class="settings-body" id="settings-body"></div>
-      </div>
-
-      <div class="modal" id="modal" hidden>
-        <div class="modal__card">
-          <div class="modal__head">
-            <span class="modal__title" id="modal-title"></span>
-            <button class="icon-btn" id="modal-close">✕</button>
-          </div>
-          <div class="modal__body" id="modal-body"></div>
-        </div>
-      </div>
-
-      <div class="toast" id="toast" hidden></div>
+      ${shellOverlaysMarkup()}
     </div>
   `;
 
@@ -219,52 +319,79 @@ function buildShell(): void {
     statusBar: app.querySelector("#status-bar") as HTMLElement,
   };
 
-  // Populate engine + language selectors.
+  populateEngineSelect(app);
+  populateLangSelect(app);
+  wireDesktopHandlers();
+  wireOverlayHandlers(app);
+  document.documentElement.dataset.shell = "desktop";
+}
+
+function buildMobileShell(): void {
+  const app = document.getElementById("app")!;
+  app.innerHTML = `
+    <div class="hebrow" data-shell="mobile">
+      ${shellOverlaysMarkup()}
+    </div>
+  `;
+
+  els = {
+    chrome: app.querySelector(".hebrow") as HTMLElement,
+    settingsPanel: app.querySelector("#settings-panel") as HTMLElement,
+    settingsBody: app.querySelector("#settings-body") as HTMLElement,
+    modal: app.querySelector("#modal") as HTMLElement,
+    modalBody: app.querySelector("#modal-body") as HTMLElement,
+    toast: app.querySelector("#toast") as HTMLElement,
+  };
+
+  populateLangSelect(app);
+  wireOverlayHandlers(app);
+  mobile = new MobileShell(els.chrome, mobileHandlers());
+  mobile.setDesktopSite(mobileDesktopSite);
+  mobile.setTabs(state.tabs, state.active);
+  mobile.setUrl(state.tabs.find((tab) => tab.active)?.url ?? "");
+  mobile.setBlocked(
+    state.adblock.blocked_total,
+    state.adblock.enabled,
+    getSetting<boolean>("showBlockedCounter") === true
+  );
+  document.documentElement.dataset.shell = "mobile";
+}
+
+function populateEngineSelect(app: ParentNode): void {
+  const select = app.querySelector<HTMLSelectElement>("#engine-select");
+  if (!select) return;
   for (const [id, eng] of Object.entries(SEARCH_ENGINES)) {
     const opt = document.createElement("option");
     opt.value = id;
     opt.textContent = t(eng.labelKey);
-    els.engineSelect.appendChild(opt);
+    select.appendChild(opt);
   }
-  const langSelect = app.querySelector("#settings-lang") as HTMLSelectElement;
+  select.value = state.engine;
+  select.addEventListener("change", () => {
+    state.engine = select.value;
+    localStorage.setItem("hebrow.engine", state.engine);
+  });
+}
+
+function populateLangSelect(app: ParentNode): void {
+  const select = app.querySelector<HTMLSelectElement>("#settings-lang");
+  if (!select) return;
   for (const l of LANGS) {
     const opt = document.createElement("option");
     opt.value = l.code;
     opt.textContent = l.label;
-    langSelect.appendChild(opt);
+    select.appendChild(opt);
   }
-  langSelect.value = getLocale();
-  langSelect.addEventListener("change", () => {
-    setLocale(langSelect.value as Parameters<typeof setLocale>[0]);
+  select.value = getLocale();
+  select.addEventListener("change", () => {
+    setLocale(select.value as Parameters<typeof setLocale>[0]);
     location.reload();
   });
-
-  wireStaticHandlers();
 }
 
-// ---------------------------------------------------------------------------
-// Static event handlers
-// ---------------------------------------------------------------------------
-
-function wireStaticHandlers(): void {
-  els.newTabBtn.addEventListener("click", () => void newTab());
-  els.back.addEventListener("click", () => navAction("go_back"));
-  els.forward.addEventListener("click", () => navAction("go_forward"));
-  els.reload.addEventListener("click", () => navAction("reload_tab"));
-  els.home.addEventListener("click", () => void goHome());
-  els.qrBtn.addEventListener("click", () => openQr());
-  els.screenshotBtn.addEventListener("click", () => openScreenshotMenu());
-  els.menuBtn.addEventListener("click", (e) => openMainMenu(e));
-  els.address.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") submitOmnibox();
-  });
-  els.engineSelect.addEventListener("change", () => {
-    state.engine = els.engineSelect.value;
-    localStorage.setItem("hebrow.engine", state.engine);
-  });
-
-  document.querySelector("#settings-close")?.addEventListener("click", closeSettings);
-  document.querySelector("#settings-reset")?.addEventListener("click", () => {
+function wireOverlayHandlers(app: ParentNode): void {
+  app.querySelector("#settings-close")?.addEventListener("click", closeSettings);
+  app.querySelector("#settings-reset")?.addEventListener("click", () => {
     resetSettings();
     applyTheme();
     applyCssVars();
@@ -272,12 +399,87 @@ function wireStaticHandlers(): void {
     renderSettings("");
     toast(t("settings.resetDone"));
   });
-  const search = document.querySelector("#settings-search") as HTMLInputElement;
-  search.addEventListener("input", () => renderSettings(search.value));
-  document.querySelector("#modal-close")?.addEventListener("click", closeModal);
+  const search = app.querySelector<HTMLInputElement>("#settings-search");
+  search?.addEventListener("input", () => renderSettings(search.value));
+  app.querySelector("#modal-close")?.addEventListener("click", closeModal);
   els.modal.addEventListener("click", (e) => {
     if (e.target === els.modal) closeModal();
   });
+}
+
+function wireDesktopHandlers(): void {
+  els.newTabBtn?.addEventListener("click", () => void newTab());
+  els.back?.addEventListener("click", () => void navAction("go_back"));
+  els.forward?.addEventListener("click", () => void navAction("go_forward"));
+  els.reload?.addEventListener("click", () => void navAction("reload_tab"));
+  els.home?.addEventListener("click", () => void goHome());
+  els.qrBtn?.addEventListener("click", () => openQr());
+  els.screenshotBtn?.addEventListener("click", () => void openScreenshotMenu());
+  els.menuBtn?.addEventListener("click", () => openMainMenu());
+  els.address?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") submitOmnibox();
+  });
+}
+
+function mobileHandlers(): MobileShellOptions {
+  return {
+    onNewTab: () => void newTab(),
+    onActivateTab: (label) => void activateTab(label),
+    onCloseTab: (label) => void closeTab(label),
+    onBack: () => void navAction("go_back"),
+    onForward: () => void navAction("go_forward"),
+    onReload: () => void navAction("reload_tab"),
+    onNavigate: (raw) => void navigateTo(resolveOmniboxInput(raw)),
+    onOpenBookmarks: () => void openBookmarks(),
+    onOpenHistory: () => void openHistory(),
+    onOpenDownloads: () => void openDownloads(),
+    onToggleDesktopSite: toggleDesktopSite,
+    onOpenSettings: openSettings,
+    onOverlayChange: (open) => {
+      if (open) pushOverlay();
+      else popOverlay();
+    },
+  };
+}
+
+function toggleDesktopSite(): void {
+  mobileDesktopSite = !mobileDesktopSite;
+  try {
+    sessionStorage.setItem("hebrow.desktopSite", mobileDesktopSite ? "1" : "0");
+  } catch {
+    /* session storage may be unavailable */
+  }
+  mobile?.setDesktopSite(mobileDesktopSite);
+  toast(mobileDesktopSite ? "Desktop site on" : "Desktop site off");
+}
+
+function initShellModeWatcher(): void {
+  if (isAndroid()) return;
+  const query = window.matchMedia("(max-width: 767px)");
+  query.addEventListener("change", () => syncShellMode());
+}
+
+/** Swap shells only when no overlay is up (an overlay owns the page surface). */
+function syncShellMode(): void {
+  if (isOnboardingActive() || overlayDepth > 0) return;
+  const next = detectShellMode();
+  if (next !== shellMode) rebuildShell(next);
+}
+
+function rebuildShell(next: ShellMode): void {
+  mobile?.destroy();
+  mobile = null;
+  shellMode = next;
+  lastBoundsKey = "";
+  document.documentElement.dataset.shell = next;
+  buildShell();
+  applyTheme();
+  applyCssVars();
+  applyLayout();
+  if (els.engineSelect) els.engineSelect.value = state.engine;
+  if (next === "desktop") initShortcuts();
+  void refreshTabs();
+  measureAndReportBounds();
 }
 
 // ---------------------------------------------------------------------------
@@ -296,7 +498,13 @@ async function refreshTabs(): Promise<void> {
 }
 
 function renderTabs(): void {
-  els.tabs.innerHTML = "";
+  if (shellMode === "mobile") {
+    mobile?.setTabs(state.tabs, state.active);
+    return;
+  }
+  const tabsEl = els.tabs;
+  if (!tabsEl) return;
+  tabsEl.innerHTML = "";
   for (const tab of state.tabs) {
     const el = document.createElement("div");
     el.className = "tab" + (tab.active ? " is-active" : "") + (tab.sleeping ? " is-sleeping" : "") + (tab.pinned ? " is-pinned" : "");
@@ -330,7 +538,7 @@ function renderTabs(): void {
       if (e.button === 1) void closeTab(tab.label);
     });
 
-    els.tabs.appendChild(el);
+    tabsEl.appendChild(el);
   }
 }
 
@@ -349,8 +557,8 @@ async function newTab(url?: string): Promise<void> {
   try {
     await invoke<TabInfo>("create_tab", { url: url || "", activate: true });
     await refreshTabs();
-    els.address.focus();
-    els.address.select();
+    els.address?.focus();
+    els.address?.select();
   } catch (e) {
     console.error("[tabs] create_tab failed:", e);
   }
@@ -444,21 +652,25 @@ function resolveOmniboxInput(input: string): string {
 }
 
 function submitOmnibox(): void {
-  const input = els.address.value;
-  const url = resolveOmniboxInput(input);
-  void navigateTo(url);
+  const input = els.address?.value ?? "";
+  void navigateTo(resolveOmniboxInput(input));
 }
 
 function renderOmnibox(): void {
   const active = state.tabs.find((t) => t.active);
+  mobile?.setUrl(active?.url ?? "");
+
+  const address = els.address;
+  const sslBadge = els.sslBadge;
+  if (address) address.value = active?.url ?? "";
+  if (!sslBadge) return;
   if (active) {
-    els.address.value = active.url;
     const secure = /^https:/i.test(active.url);
-    els.sslBadge.textContent = secure ? "🔒" : "⚠";
-    els.sslBadge.className = "ssl-badge" + (secure ? " is-secure" : "");
+    sslBadge.textContent = secure ? "🔒" : "⚠";
+    sslBadge.className = "ssl-badge" + (secure ? " is-secure" : "");
   } else {
-    els.address.value = "";
-    els.sslBadge.textContent = "•";
+    sslBadge.textContent = "•";
+    sslBadge.className = "ssl-badge";
   }
 }
 
@@ -468,29 +680,61 @@ function renderOmnibox(): void {
 
 function measureAndReportBounds(): void {
   if (overlayDepth > 0) return; // keep the page hidden while an overlay is open
-  const leftLayout = getSetting("tabLayout") === "left";
-  const toolbarH = els.toolbar.offsetHeight;
-  const bookmarksH = els.bookmarksBar.offsetHeight; // 0 when hidden
-  const sidebarW = leftLayout ? els.sidebar.offsetWidth : 0;
 
-  const bounds: ContentBounds = leftLayout
-    ? {
-        x: sidebarW,
-        y: toolbarH + bookmarksH,
-        width: Math.max(window.innerWidth - sidebarW, 0),
-        height: Math.max(window.innerHeight - toolbarH - bookmarksH, 0),
-      }
-    : {
-        // In top layout the sidebar is the horizontal tab strip above the toolbar.
-        x: 0,
-        y: els.sidebar.offsetHeight + toolbarH + bookmarksH,
-        width: window.innerWidth,
-        height: Math.max(window.innerHeight - els.sidebar.offsetHeight - toolbarH - bookmarksH, 0),
-      };
+  let bounds: ContentBounds;
+  if (shellMode === "mobile") {
+    if (!mobile) return;
+    // The native page surface (and honouring this rect on Android) is a
+    // backend contract; see the note at the top of mobile-shell.ts.
+    bounds = mobile.measureContentBounds();
+  } else {
+    const toolbar = els.toolbar;
+    const bookmarks = els.bookmarksBar;
+    const sidebar = els.sidebar;
+    if (!toolbar || !bookmarks || !sidebar) return;
+
+    const leftLayout = getSetting("tabLayout") === "left";
+    const toolbarH = toolbar.offsetHeight;
+    const bookmarksH = bookmarks.offsetHeight; // 0 when hidden
+    const sidebarW = leftLayout ? sidebar.offsetWidth : 0;
+
+    bounds = leftLayout
+      ? {
+          x: sidebarW,
+          y: toolbarH + bookmarksH,
+          width: Math.max(window.innerWidth - sidebarW, 0),
+          height: Math.max(window.innerHeight - toolbarH - bookmarksH, 0),
+        }
+      : {
+          // In top layout the sidebar is the horizontal tab strip above the toolbar.
+          x: 0,
+          y: sidebar.offsetHeight + toolbarH + bookmarksH,
+          width: window.innerWidth,
+          height: Math.max(window.innerHeight - sidebar.offsetHeight - toolbarH - bookmarksH, 0),
+        };
+  }
+
+  const key = `${bounds.x},${bounds.y},${bounds.width},${bounds.height}`;
+  if (key === lastBoundsKey) return;
+  lastBoundsKey = key;
 
   invoke("set_content_bounds", { bounds }).catch((e) =>
     console.error("[layout] set_content_bounds failed:", e)
   );
+}
+
+/** Coalesce resize bursts (Android keyboard open/close) into one IPC per frame. */
+function scheduleMeasure(): void {
+  if (boundsFrame) return;
+  boundsFrame = requestAnimationFrame(() => {
+    boundsFrame = 0;
+    measureAndReportBounds();
+  });
+}
+
+function installResizeHandlers(): void {
+  window.addEventListener("resize", scheduleMeasure);
+  window.visualViewport?.addEventListener("resize", scheduleMeasure);
 }
 
 /** Off-screen 1×1: child webviews are clipped to the parent, so effectively hidden. */
@@ -498,6 +742,7 @@ const HIDDEN_BOUNDS: ContentBounds = { x: -10000, y: -10000, width: 1, height: 1
 
 function pushOverlay(): void {
   if (overlayDepth === 0) {
+    lastBoundsKey = "";
     invoke("set_content_bounds", { bounds: HIDDEN_BOUNDS }).catch((e) =>
       console.error("[layout] hide content failed:", e)
     );
@@ -516,13 +761,19 @@ function popOverlay(): void {
 
 function updateBlockedCounter(stats: AdblockStats): void {
   state.adblock = stats;
-  if (getSetting("showBlockedCounter")) {
-    els.blockedCounter.textContent = `🛡 ${stats.blocked_total}`;
-    els.blockedCounter.title = stats.enabled ? t("adblock.on") : t("adblock.off");
-    els.blockedCounter.classList.toggle("is-off", !stats.enabled);
-  } else {
-    els.blockedCounter.hidden = true;
+  const show = getSetting<boolean>("showBlockedCounter") === true;
+  const counter = els.blockedCounter;
+  if (counter) {
+    if (show) {
+      counter.hidden = false;
+      counter.textContent = `🛡 ${stats.blocked_total}`;
+      counter.title = stats.enabled ? t("adblock.on") : t("adblock.off");
+      counter.classList.toggle("is-off", !stats.enabled);
+    } else {
+      counter.hidden = true;
+    }
   }
+  mobile?.setBlocked(stats.blocked_total, stats.enabled, show);
 }
 
 function initPolling(): void {
@@ -555,7 +806,10 @@ function initEvents(): void {
 }
 
 function initShortcuts(): void {
+  if (shortcutsBound) return;
+  shortcutsBound = true;
   window.addEventListener("keydown", (e) => {
+    if (shellMode !== "desktop" || isOnboardingActive()) return;
     const ctrl = e.ctrlKey || e.metaKey;
     if (!ctrl) {
       if (e.key === "F5") {
@@ -581,8 +835,8 @@ function initShortcuts(): void {
       if (state.active) void closeTab(state.active);
     } else if (k === "l") {
       e.preventDefault();
-      els.address.focus();
-      els.address.select();
+      els.address?.focus();
+      els.address?.select();
     } else if (k === "k") {
       e.preventDefault();
       palette.toggle();
@@ -601,6 +855,12 @@ function initShortcuts(): void {
 // ---------------------------------------------------------------------------
 
 function applyTheme(): void {
+  if (!systemThemeBound) {
+    systemThemeBound = true;
+    window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => {
+      if (getSetting<string>("theme") === "system") applyTheme();
+    });
+  }
   const theme = getSetting<string>("theme");
   const isLight =
     theme === "light" ||
@@ -611,38 +871,44 @@ function applyTheme(): void {
 
 function applyCssVars(): void {
   const root = document.documentElement.style;
-  root.setProperty("--hebrow-accent", getSetting<string>("accentColor"));
-  root.setProperty("--hebrow-accent-2", getSetting<string>("accentColor2"));
-  root.setProperty("--hebrow-radius", `${getSetting<number>("borderRadius")}px`);
+  const radius = Math.max(0, Math.min(8, Number(getSetting<number>("borderRadius")) || 8));
+  root.setProperty("--hebrow-radius", `${radius}px`);
   root.setProperty("--hebrow-font-scale", `${(getSetting<number>("fontScale") || 100) / 100}`);
 }
 
 function applyLayout(): void {
+  if (shellMode === "mobile") {
+    renderTabs();
+    measureAndReportBounds();
+    return;
+  }
   const left = getSetting("tabLayout") === "left";
   els.chrome.classList.toggle("is-left", left);
   const showBar = getSetting<boolean>("showBookmarksBar");
-  els.bookmarksBar.hidden = !showBar;
+  if (els.bookmarksBar) els.bookmarksBar.hidden = !showBar;
   const showHome = getSetting<boolean>("showHomeButton");
-  els.home.hidden = !showHome;
-  renderBookmarks();
+  if (els.home) els.home.hidden = !showHome;
+  void renderBookmarks();
   measureAndReportBounds();
 }
 
 async function renderBookmarks(): Promise<void> {
+  const bar = els.bookmarksBar;
+  if (!bar) return;
   if (!getSetting<boolean>("showBookmarksBar")) {
-    els.bookmarksBar.innerHTML = "";
+    bar.innerHTML = "";
     return;
   }
   try {
     const bookmarks = await invoke<Bookmark[]>("bookmark_list");
-    els.bookmarksBar.innerHTML = "";
+    bar.innerHTML = "";
     for (const b of bookmarks.slice(0, 12)) {
       const el = document.createElement("span");
       el.className = "bookmark-chip";
       el.textContent = b.title || b.url;
       el.title = b.url;
       el.addEventListener("click", () => void navigateTo(b.url));
-      els.bookmarksBar.appendChild(el);
+      bar.appendChild(el);
     }
   } catch (e) {
     console.error("[bookmarks] list failed:", e);
@@ -655,8 +921,12 @@ async function renderBookmarks(): Promise<void> {
 
 function initPalette(): void {
   palette = new CommandPalette(document.body, (open) => {
-    if (open) pushOverlay();
-    else popOverlay();
+    if (open) {
+      pushOverlay();
+    } else {
+      popOverlay();
+      syncShellMode();
+    }
   });
 
   palette.register((): Command[] => [
@@ -715,6 +985,7 @@ function closeSettings(): void {
   if (els.settingsPanel.hidden) return;
   els.settingsPanel.hidden = true;
   popOverlay();
+  syncShellMode();
 }
 
 function renderSettings(filter: string): void {
@@ -732,6 +1003,9 @@ function renderSettings(filter: string): void {
 
   for (const cat of CATEGORIES) {
     let settings = getSettingsByCategory(cat.id);
+    if (shellMode === "mobile") {
+      settings = settings.filter((s) => !DESKTOP_ONLY_SETTINGS.has(s.id));
+    }
     if (q) {
       settings = settings.filter(
         (s) => s.label.toLowerCase().includes(q) || s.desc?.toLowerCase().includes(q) || s.id.includes(q)
@@ -803,7 +1077,9 @@ function applySettingsSnapshot(value: unknown): void {
   applyTheme();
   applyCssVars();
   applyLayout();
-  els.blockedCounter.hidden = getSetting("showBlockedCounter") !== true;
+  if (els.blockedCounter) {
+    els.blockedCounter.hidden = getSetting("showBlockedCounter") !== true;
+  }
 }
 
 async function applyBookmarkSnapshot(value: unknown): Promise<void> {
@@ -1071,18 +1347,6 @@ function renderSettingControl(s: SettingDefinition): HTMLElement {
     return select;
   }
 
-  if (s.type === "color") {
-    const input = document.createElement("input");
-    input.type = "color";
-    input.className = "setting-color";
-    input.value = String(value);
-    input.addEventListener("input", () => {
-      setSetting(s.id, input.value);
-      applySettingSideEffect(s.id, input.value);
-    });
-    return input;
-  }
-
   if (s.type === "number") {
     const input = document.createElement("input");
     input.type = "number";
@@ -1130,8 +1394,6 @@ function applySettingSideEffect(id: string, value: boolean | number | string): v
     case "theme":
       applyTheme();
       break;
-    case "accentColor":
-    case "accentColor2":
     case "borderRadius":
     case "fontScale":
       applyCssVars();
@@ -1142,7 +1404,12 @@ function applySettingSideEffect(id: string, value: boolean | number | string): v
       applyLayout();
       break;
     case "showBlockedCounter":
-      els.blockedCounter.hidden = !(value === true);
+      if (els.blockedCounter) els.blockedCounter.hidden = !(value === true);
+      mobile?.setBlocked(
+        state.adblock.blocked_total,
+        state.adblock.enabled,
+        value === true
+      );
       break;
     default:
       break;
@@ -1178,10 +1445,11 @@ function closeModal(): void {
   modalOpen = false;
   els.modalBody.innerHTML = "";
   popOverlay();
+  syncShellMode();
 }
 
 function openQr(): void {
-  const url = state.tabs.find((t) => t.active)?.url || els.address.value || HOME_URL;
+  const url = state.tabs.find((t) => t.active)?.url || els.address?.value || HOME_URL;
   openModal(t("qr.title"));
   try {
     const result = generateQr(url, "M");
@@ -1363,7 +1631,7 @@ async function takeScreenshot(mode: string): Promise<void> {
 // Menu
 // ---------------------------------------------------------------------------
 
-function openMainMenu(e: MouseEvent): void {
+function openMainMenu(): void {
   openModal(t("nav.menu"));
   const items: { label: string; run: () => void }[] = [
     { label: t("tabs.newTab"), run: () => void newTab() },
@@ -1386,7 +1654,6 @@ function openMainMenu(e: MouseEvent): void {
     });
     list.appendChild(li);
   }
-  void e;
 }
 
 async function bookmarkActive(): Promise<void> {

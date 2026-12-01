@@ -1,38 +1,8 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
 /* ==========================================================================
-   Hebrow — shell chrome theme
-   Deep AMOLED dark (default) + crisp light, driven by CSS variables.
+   Hebrow — shell chrome
+   All colour and geometry comes from design-tokens.css (imported first).
+   Flat opaque surfaces, 1px borders, neutral elevation, 4/6/8px radii.
    ========================================================================== */
-
-:root {
-  color-scheme: dark;
-  --hebrow-bg: #080a10;
-  --hebrow-surface: #0f1219;
-  --hebrow-surface2: #161a24;
-  --hebrow-border: #232838;
-  --hebrow-accent: #6ee7b7;
-  --hebrow-accent-2: #5b8cff;
-  --hebrow-text: #e6e6ea;
-  --hebrow-muted: #8a8f9d;
-  --hebrow-radius: 10px;
-  --hebrow-font-scale: 1;
-  --hebrow-chrome-h: 84px;
-  --shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
-}
-
-html.light {
-  color-scheme: light;
-  --hebrow-bg: #f4f5f7;
-  --hebrow-surface: #ffffff;
-  --hebrow-surface2: #eef0f3;
-  --hebrow-border: #d9dde4;
-  --hebrow-text: #1b1e24;
-  --hebrow-muted: #6b7078;
-  --shadow: 0 12px 40px rgba(15, 20, 40, 0.18);
-}
 
 [hidden] {
   display: none !important;
@@ -42,6 +12,13 @@ html.light {
   box-sizing: border-box;
 }
 
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
 html,
 body,
 #app {
@@ -49,9 +26,9 @@ body,
   height: 100%;
   width: 100%;
   overflow: hidden;
-  background: transparent;
+  background: var(--hebrow-bg);
   color: var(--hebrow-text);
-  font-family: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  font-family: var(--hebrow-font-sans);
   -webkit-font-smoothing: antialiased;
   user-select: none;
 }
@@ -62,8 +39,9 @@ body,
   display: flex;
   flex-direction: column;
   height: 100%;
-  font-size: calc(14px * var(--hebrow-font-scale, 1));
+  font-size: calc(var(--hebrow-font-size-base, 14px) * var(--hebrow-font-scale, 1));
   background: var(--hebrow-bg);
+  color: var(--hebrow-text);
 }
 
 .hebrow.is-left {
@@ -77,9 +55,9 @@ body,
 .sidebar {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--hebrow-space-05);
   padding: 6px 8px 2px;
-  background: var(--hebrow-surface);
+  background: var(--hebrow-toolbar);
   border-bottom: 1px solid var(--hebrow-border);
   overflow: hidden;
   flex: 0 0 auto;
@@ -88,11 +66,11 @@ body,
 .hebrow.is-left .sidebar {
   flex-direction: column;
   align-items: stretch;
-  width: 224px;
-  padding: 8px;
+  width: var(--hebrow-sidebar-w);
+  padding: var(--hebrow-space-2);
   border-bottom: none;
-  border-right: 1px solid var(--hebrow-border);
-  gap: 4px;
+  border-inline-end: 1px solid var(--hebrow-border);
+  gap: var(--hebrow-space-1);
 }
 
 .tabs {
@@ -101,7 +79,7 @@ body,
   overflow-x: auto;
   overflow-y: hidden;
   flex: 1 1 auto;
-  min-height: 32px;
+  min-height: var(--hebrow-control-h);
   scrollbar-width: none;
 }
 .tabs::-webkit-scrollbar {
@@ -120,21 +98,23 @@ body,
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 6px 10px;
+  height: var(--hebrow-control-h);
+  padding: 0 10px;
   min-width: 140px;
   max-width: 220px;
-  border-radius: calc(var(--hebrow-radius) * 0.8);
+  border-radius: var(--hebrow-radius-control);
   background: transparent;
+  color: var(--hebrow-text);
   cursor: pointer;
   flex: 0 0 auto;
-  transition: background 0.12s ease, transform 0.12s ease;
+  transition: var(--hebrow-transition-control);
   white-space: nowrap;
 }
 .tab:hover {
-  background: var(--hebrow-surface2);
+  background: var(--hebrow-hover);
 }
 .tab.is-active {
-  background: var(--hebrow-surface2);
+  background: var(--hebrow-surface);
   box-shadow: inset 0 -2px 0 var(--hebrow-accent);
 }
 .tab.is-sleeping {
@@ -159,7 +139,7 @@ body,
 }
 
 .tab__favicon {
-  font-size: 12px;
+  font-size: var(--hebrow-font-size-sm);
   flex: 0 0 auto;
 }
 .tab__label {
@@ -170,27 +150,31 @@ body,
 }
 .tab__close {
   opacity: 0;
-  font-size: 11px;
-  padding: 0 3px;
-  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  font-size: var(--hebrow-font-size-xs);
+  border-radius: var(--hebrow-radius-sm);
   color: var(--hebrow-muted);
-  transition: opacity 0.12s ease;
+  transition: opacity var(--hebrow-duration-fast) var(--hebrow-ease);
 }
 .tab:hover .tab__close,
 .tab.is-active .tab__close {
   opacity: 1;
 }
 .tab__close:hover {
-  background: var(--hebrow-border);
+  background: var(--hebrow-active);
   color: var(--hebrow-text);
 }
 
 .new-tab-btn {
   flex: 0 0 auto;
-  width: 30px;
-  height: 30px;
-  border: none;
-  border-radius: 8px;
+  width: var(--hebrow-control-h);
+  height: var(--hebrow-control-h);
+  border: 1px solid transparent;
+  border-radius: var(--hebrow-radius-control);
   background: transparent;
   color: var(--hebrow-muted);
   font-size: 18px;
@@ -198,7 +182,8 @@ body,
   cursor: pointer;
 }
 .new-tab-btn:hover {
-  background: var(--hebrow-surface2);
+  background: var(--hebrow-hover);
+  border-color: var(--hebrow-border);
   color: var(--hebrow-text);
 }
 .hebrow.is-left .new-tab-btn {
@@ -221,9 +206,9 @@ body,
 .toolbar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--hebrow-space-2);
   padding: 7px 10px;
-  background: var(--hebrow-surface);
+  background: var(--hebrow-toolbar);
   border-bottom: 1px solid var(--hebrow-border);
   flex: 0 0 auto;
 }
@@ -234,19 +219,20 @@ body,
 }
 
 .icon-btn {
-  width: 32px;
-  height: 32px;
-  border: none;
-  border-radius: 8px;
+  width: var(--hebrow-control-h);
+  height: var(--hebrow-control-h);
+  border: 1px solid transparent;
+  border-radius: var(--hebrow-radius-control);
   background: transparent;
   color: var(--hebrow-muted);
   font-size: 15px;
   cursor: pointer;
   display: grid;
   place-items: center;
+  transition: var(--hebrow-transition-control);
 }
 .icon-btn:hover {
-  background: var(--hebrow-surface2);
+  background: var(--hebrow-hover);
   color: var(--hebrow-text);
 }
 
@@ -255,37 +241,39 @@ body,
   align-items: center;
   gap: 6px;
   flex: 1 1 auto;
-  background: var(--hebrow-bg);
+  background: var(--hebrow-surface);
   border: 1px solid var(--hebrow-border);
-  border-radius: 999px;
-  padding: 3px 6px 3px 10px;
-  max-width: 820px;
+  border-radius: var(--hebrow-radius-control);
+  padding: 2px 6px 2px 10px;
+  max-width: var(--hebrow-omnibox-max);
   margin: 0 auto;
 }
 .omnibox:focus-within {
   border-color: var(--hebrow-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--hebrow-accent) 22%, transparent);
+  box-shadow: 0 0 0 3px var(--hebrow-accent-soft);
 }
 
 .ssl-badge {
-  font-size: 12px;
+  font-size: var(--hebrow-font-size-sm);
   color: var(--hebrow-muted);
   flex: 0 0 auto;
 }
 .ssl-badge.is-secure {
-  color: var(--hebrow-accent);
+  color: var(--hebrow-text);
 }
 
 .engine-select {
-  border: none;
+  border: 1px solid transparent;
+  border-radius: var(--hebrow-radius-control);
   background: transparent;
   color: var(--hebrow-muted);
+  font-family: inherit;
   font-size: 0.85em;
   cursor: pointer;
   flex: 0 0 auto;
 }
-.engine-select:focus {
-  outline: none;
+.engine-select:hover {
+  color: var(--hebrow-text);
 }
 
 .address {
@@ -293,18 +281,22 @@ body,
   border: none;
   background: transparent;
   color: var(--hebrow-text);
+  font-family: inherit;
   font-size: 0.95em;
-  outline: none;
   min-width: 0;
+}
+.address:focus-visible {
+  outline: 2px solid var(--hebrow-focus-ring);
+  outline-offset: -2px;
 }
 
 .blocked-counter {
   flex: 0 0 auto;
   font-size: 0.8em;
   color: var(--hebrow-accent);
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--hebrow-accent) 12%, transparent);
+  padding: 2px 7px;
+  border-radius: var(--hebrow-radius-sm);
+  background: var(--hebrow-accent-soft);
 }
 .blocked-counter.is-off {
   color: var(--hebrow-muted);
@@ -323,7 +315,8 @@ body,
   align-items: center;
   gap: 6px;
   padding: 4px 12px;
-  background: var(--hebrow-surface);
+  min-height: 23px;
+  background: var(--hebrow-toolbar);
   border-bottom: 1px solid var(--hebrow-border);
   overflow-x: auto;
   flex: 0 0 auto;
@@ -332,15 +325,15 @@ body,
 
 .bookmark-chip {
   font-size: 0.85em;
-  padding: 2px 10px;
-  border-radius: 999px;
+  padding: 2px 8px;
+  border-radius: var(--hebrow-radius-control);
   background: transparent;
   cursor: pointer;
   white-space: nowrap;
   color: var(--hebrow-muted);
 }
 .bookmark-chip:hover {
-  background: var(--hebrow-surface2);
+  background: var(--hebrow-hover);
   color: var(--hebrow-text);
 }
 
@@ -349,7 +342,7 @@ body,
   padding: 2px 12px;
   font-size: 0.75em;
   color: var(--hebrow-muted);
-  background: var(--hebrow-surface);
+  background: var(--hebrow-toolbar);
   border-top: 1px solid var(--hebrow-border);
 }
 
@@ -369,36 +362,50 @@ body,
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--hebrow-space-3);
   padding: 14px 20px;
+  background: var(--hebrow-toolbar);
   border-bottom: 1px solid var(--hebrow-border);
 }
 .settings-panel__title {
   font-size: 1.3em;
-  font-weight: 700;
+  font-weight: var(--hebrow-weight-bold);
 }
 .settings-panel__tools {
   display: flex;
-  gap: 8px;
+  gap: var(--hebrow-space-2);
   align-items: center;
   padding: 10px 20px;
+  background: var(--hebrow-toolbar);
   border-bottom: 1px solid var(--hebrow-border);
 }
 .settings-search {
   flex: 1 1 auto;
-  padding: 8px 12px;
+  min-width: 0;
+  min-height: var(--hebrow-control-h);
+  padding: 0 12px;
   border: 1px solid var(--hebrow-border);
-  border-radius: 8px;
+  border-radius: var(--hebrow-radius-control);
   background: var(--hebrow-surface);
   color: var(--hebrow-text);
-  outline: none;
+  font-family: inherit;
+  font-size: 1em;
+}
+.settings-search:focus-visible,
+.settings-lang:focus-visible,
+.settings-reset:focus-visible {
+  outline: 2px solid var(--hebrow-focus-ring);
+  outline-offset: 2px;
 }
 .settings-lang,
 .settings-reset {
-  padding: 8px 12px;
+  min-height: var(--hebrow-control-h);
+  padding: 0 12px;
   border: 1px solid var(--hebrow-border);
-  border-radius: 8px;
+  border-radius: var(--hebrow-radius-control);
   background: var(--hebrow-surface);
   color: var(--hebrow-text);
+  font-family: inherit;
   cursor: pointer;
 }
 .settings-body {
@@ -411,7 +418,7 @@ body,
   margin: 20px 0 8px;
   font-size: 0.85em;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--hebrow-tracking-caps);
   color: var(--hebrow-muted);
 }
 .settings-section:first-child h3 {
@@ -424,8 +431,8 @@ body,
   gap: 10px;
   padding: 14px;
   border: 1px solid var(--hebrow-border);
-  border-radius: var(--hebrow-radius);
-  background: color-mix(in srgb, var(--hebrow-surface) 86%, var(--hebrow-accent) 14%);
+  border-radius: var(--hebrow-radius-card);
+  background: var(--hebrow-surface);
 }
 .sync-head {
   display: flex;
@@ -434,30 +441,32 @@ body,
   gap: 12px;
 }
 .sync-title {
-  font-weight: 700;
+  font-weight: var(--hebrow-weight-bold);
 }
 .sync-sub {
   margin-top: 3px;
   font-size: 0.82em;
   color: var(--hebrow-muted);
-  line-height: 1.45;
+  line-height: var(--hebrow-line-normal);
 }
 .sync-pill {
   flex: 0 0 auto;
-  padding: 3px 9px;
-  border-radius: 999px;
+  padding: 2px 7px;
+  border: 1px solid var(--hebrow-border);
+  border-radius: var(--hebrow-radius-sm);
   font-size: 0.72em;
-  font-weight: 700;
+  font-weight: var(--hebrow-weight-bold);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 .sync-pill--on {
-  color: var(--hebrow-accent);
-  background: color-mix(in srgb, var(--hebrow-accent) 16%, transparent);
+  color: var(--hebrow-success);
+  border-color: var(--hebrow-border-strong);
+  background: var(--hebrow-surface2);
 }
 .sync-pill--off {
   color: var(--hebrow-muted);
-  background: color-mix(in srgb, var(--hebrow-border) 45%, transparent);
+  background: var(--hebrow-surface2);
 }
 .sync-fields {
   display: grid;
@@ -465,15 +474,19 @@ body,
 }
 .sync-input {
   width: 100%;
-  padding: 8px 10px;
+  min-height: var(--hebrow-control-h);
+  padding: 0 10px;
   border: 1px solid var(--hebrow-border);
-  border-radius: 8px;
+  border-radius: var(--hebrow-radius-control);
   background: var(--hebrow-surface);
   color: var(--hebrow-text);
-  outline: none;
+  font-family: inherit;
+  font-size: 1em;
 }
-.sync-input:focus {
+.sync-input:focus-visible {
   border-color: var(--hebrow-accent);
+  outline: 2px solid var(--hebrow-focus-ring);
+  outline-offset: 2px;
 }
 .sync-actions {
   display: flex;
@@ -491,50 +504,43 @@ body,
   overflow-wrap: anywhere;
 }
 .sync-status[data-tone="error"] {
-  color: #ff8f8f;
+  color: var(--hebrow-danger);
 }
 .sync-status[data-tone="success"] {
-  color: var(--hebrow-accent);
+  color: var(--hebrow-success);
 }
 .sync-endpoints {
   font-size: 0.72em;
-  line-height: 1.5;
-  color: var(--hebrow-muted);
+  line-height: var(--hebrow-line-normal);
+  color: var(--hebrow-faint);
   overflow-wrap: anywhere;
 }
-.btn--primary {
-  border-color: transparent;
-  background: var(--hebrow-accent);
-  color: #07110c;
-  font-weight: 700;
-}
-.btn--primary:hover {
-  filter: brightness(1.08);
-}
+
 .setting-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   padding: 10px 4px;
-  border-bottom: 1px solid color-mix(in srgb, var(--hebrow-border) 60%, transparent);
+  border-bottom: 1px solid var(--hebrow-border);
 }
 .setting-info {
   flex: 1 1 auto;
   min-width: 0;
 }
 .setting-name {
-  font-weight: 600;
+  font-weight: var(--hebrow-weight-semibold);
   display: flex;
   align-items: center;
   gap: 8px;
 }
 .setting-default-badge {
   font-size: 0.68em;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--hebrow-accent) 15%, transparent);
-  color: var(--hebrow-accent);
+  padding: 1px 6px;
+  border: 1px solid var(--hebrow-border);
+  border-radius: var(--hebrow-radius-sm);
+  background: var(--hebrow-surface2);
+  color: var(--hebrow-muted);
 }
 .setting-desc {
   font-size: 0.8em;
@@ -544,15 +550,21 @@ body,
 
 .setting-select,
 .setting-number,
-.setting-text,
-.setting-color {
-  padding: 6px 10px;
+.setting-text {
+  min-height: var(--hebrow-control-h);
+  padding: 0 10px;
   border: 1px solid var(--hebrow-border);
-  border-radius: 8px;
+  border-radius: var(--hebrow-radius-control);
   background: var(--hebrow-surface);
   color: var(--hebrow-text);
-  outline: none;
+  font-family: inherit;
   max-width: 220px;
+}
+.setting-select:focus-visible,
+.setting-number:focus-visible,
+.setting-text:focus-visible {
+  outline: 2px solid var(--hebrow-focus-ring);
+  outline-offset: 2px;
 }
 .setting-number {
   width: 80px;
@@ -560,55 +572,61 @@ body,
 .setting-text {
   width: 180px;
 }
-.setting-color {
-  width: 48px;
-  height: 32px;
-  padding: 2px;
-}
 
-/* Toggle switch */
+/* Toggle switch: 36x20 track with 6px radius, 14px knob with 4px radius. */
 .toggle {
   position: relative;
-  width: 42px;
-  height: 24px;
+  width: 36px;
+  height: 20px;
   flex: 0 0 auto;
   cursor: pointer;
 }
 .toggle input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
   opacity: 0;
-  width: 0;
-  height: 0;
+  cursor: pointer;
 }
 .toggle__slider {
   position: absolute;
   inset: 0;
-  border-radius: 999px;
-  background: var(--hebrow-border);
-  transition: background 0.15s ease;
+  border-radius: var(--hebrow-radius-control);
+  border: 1px solid var(--hebrow-border-strong);
+  background: var(--hebrow-surface2);
+  transition: var(--hebrow-transition-control);
 }
 .toggle__slider::before {
   content: "";
   position: absolute;
-  width: 18px;
-  height: 18px;
-  left: 3px;
-  top: 3px;
-  border-radius: 50%;
-  background: #fff;
-  transition: transform 0.15s ease;
+  width: 14px;
+  height: 14px;
+  left: 2px;
+  top: 2px;
+  border-radius: var(--hebrow-radius-sm);
+  background: var(--hebrow-text);
+  transition: transform var(--hebrow-duration-fast) var(--hebrow-ease);
 }
 .toggle input:checked + .toggle__slider {
   background: var(--hebrow-accent);
+  border-color: var(--hebrow-accent);
 }
 .toggle input:checked + .toggle__slider::before {
-  transform: translateX(18px);
+  background: var(--hebrow-on-accent);
+  transform: translateX(16px);
+}
+.toggle input:focus-visible + .toggle__slider {
+  outline: 2px solid var(--hebrow-focus-ring);
+  outline-offset: 2px;
 }
 
 /* Modal */
 .modal {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.45);
+  background: var(--hebrow-scrim);
   z-index: 80;
   display: grid;
   place-items: center;
@@ -620,8 +638,8 @@ body,
   max-height: 80vh;
   background: var(--hebrow-surface);
   border: 1px solid var(--hebrow-border);
-  border-radius: var(--hebrow-radius);
-  box-shadow: var(--shadow);
+  border-radius: var(--hebrow-radius-card);
+  box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -630,11 +648,11 @@ body,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
+  padding: 10px 16px;
   border-bottom: 1px solid var(--hebrow-border);
 }
 .modal__title {
-  font-weight: 700;
+  font-weight: var(--hebrow-weight-bold);
 }
 .modal__body {
   overflow-y: auto;
@@ -656,15 +674,16 @@ body,
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-height: 36px;
   padding: 9px 10px;
-  border-radius: 8px;
+  border-radius: var(--hebrow-radius-control);
   cursor: pointer;
 }
 .list-item:hover {
-  background: var(--hebrow-surface2);
+  background: var(--hebrow-hover);
 }
 .list-title {
-  font-weight: 600;
+  font-weight: var(--hebrow-weight-semibold);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -678,19 +697,32 @@ body,
 }
 
 .btn {
-  padding: 8px 16px;
+  min-height: var(--hebrow-control-h);
+  padding: 0 16px;
   border: 1px solid var(--hebrow-border);
-  border-radius: 8px;
+  border-radius: var(--hebrow-radius-control);
   background: var(--hebrow-surface2);
   color: var(--hebrow-text);
+  font-family: inherit;
+  font-size: 0.95em;
+  font-weight: var(--hebrow-weight-semibold);
   cursor: pointer;
-  font-weight: 600;
+  transition: var(--hebrow-transition-control);
 }
 .btn:hover {
-  border-color: var(--hebrow-accent);
+  background: var(--hebrow-hover);
+  border-color: var(--hebrow-border-strong);
+}
+.btn--primary {
+  border-color: transparent;
+  background: var(--hebrow-accent-fill);
+  color: var(--hebrow-on-accent);
+}
+.btn--primary:hover {
+  background: var(--hebrow-accent-fill-hover);
 }
 .btn--danger {
-  color: #f87171;
+  color: var(--hebrow-danger);
   margin-bottom: 10px;
 }
 
@@ -710,7 +742,7 @@ body,
   gap: 12px;
 }
 .qr-svg svg {
-  border-radius: 8px;
+  border-radius: var(--hebrow-radius-control);
   background: #fff;
 }
 .qr-url {
@@ -738,8 +770,8 @@ body,
   background: var(--hebrow-surface2);
   border: 1px solid var(--hebrow-border);
   color: var(--hebrow-text);
-  padding: 8px 16px;
-  border-radius: 999px;
+  padding: 8px 14px;
+  border-radius: var(--hebrow-radius-card);
   box-shadow: var(--shadow);
   z-index: 120;
   font-size: 0.9em;
@@ -761,7 +793,7 @@ body,
 .cmdp__overlay {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.4);
+  background: var(--hebrow-scrim);
 }
 .cmdp__panel {
   position: absolute;
@@ -772,8 +804,8 @@ body,
   max-height: 70vh;
   background: var(--hebrow-surface);
   border: 1px solid var(--hebrow-border);
-  border-radius: 14px;
-  box-shadow: var(--shadow);
+  border-radius: var(--hebrow-radius-card);
+  box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -786,22 +818,26 @@ body,
   border-bottom: 1px solid var(--hebrow-border);
 }
 .cmdp__search-icon {
-  color: var(--hebrow-accent);
-  font-weight: 700;
+  color: var(--hebrow-muted);
+  font-weight: var(--hebrow-weight-bold);
 }
 .cmdp__input {
   flex: 1 1 auto;
   border: none;
   background: transparent;
   color: var(--hebrow-text);
+  font-family: inherit;
   font-size: 1.05em;
-  outline: none;
+}
+.cmdp__input:focus-visible {
+  outline: 2px solid var(--hebrow-focus-ring);
+  outline-offset: 2px;
 }
 .cmdp__esc {
   font-size: 0.7em;
   color: var(--hebrow-muted);
   border: 1px solid var(--hebrow-border);
-  border-radius: 6px;
+  border-radius: var(--hebrow-radius-sm);
   padding: 2px 6px;
   cursor: pointer;
 }
@@ -812,7 +848,7 @@ body,
 .cmdp__group {
   font-size: 0.72em;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--hebrow-tracking-caps);
   color: var(--hebrow-muted);
   padding: 8px 10px 4px;
 }
@@ -820,12 +856,13 @@ body,
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 36px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--hebrow-radius-control);
   cursor: pointer;
 }
 .cmdp__item.is-active {
-  background: var(--hebrow-surface2);
+  background: var(--hebrow-accent-soft);
 }
 .cmdp__icon {
   flex: 0 0 auto;
@@ -839,7 +876,7 @@ body,
   min-width: 0;
 }
 .cmdp__title {
-  font-weight: 600;
+  font-weight: var(--hebrow-weight-semibold);
 }
 .cmdp__subtitle {
   font-size: 0.78em;
@@ -874,15 +911,15 @@ body,
   display: grid;
   place-items: center;
   font-size: 2.25rem;
-  font-weight: 800;
-  color: var(--hebrow-accent);
+  font-weight: var(--hebrow-weight-bold);
+  color: var(--hebrow-text);
   background: var(--hebrow-surface);
   border: 1px solid var(--hebrow-border);
-  border-radius: 1.25rem;
+  border-radius: var(--hebrow-radius-card);
 }
 .boot__title {
   font-size: 1.5rem;
-  font-weight: 700;
+  font-weight: var(--hebrow-weight-bold);
   margin: 0.25rem 0 0;
 }
 .boot__sub {
@@ -890,7 +927,7 @@ body,
   margin: 0;
 }
 .boot__error {
-  color: #f87171;
+  color: var(--hebrow-danger);
   font-size: 0.8em;
   max-width: 80%;
   overflow: auto;
@@ -902,12 +939,551 @@ body,
   height: 10px;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--hebrow-border);
-  border-radius: 999px;
+  background: var(--hebrow-border-strong);
+  border-radius: var(--hebrow-radius-sm);
   border: 2px solid transparent;
   background-clip: content-box;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: var(--hebrow-muted);
   background-clip: content-box;
+}
+
+/* ==========================================================================
+   Mobile shell scoping (the mobile tree lives in mobile-shell.css).
+   Forced mobile (Android at any width) uses the same data-shell attribute.
+   ========================================================================== */
+
+html[data-shell="mobile"] .sidebar,
+html[data-shell="mobile"] .toolbar,
+html[data-shell="mobile"] .bookmarks-bar,
+html[data-shell="mobile"] .status-bar {
+  display: none !important;
+}
+
+html[data-shell="mobile"] .mobile-shell {
+  display: block;
+}
+
+html[data-shell="mobile"] .settings-panel__head {
+  padding-top: calc(14px + var(--hebrow-safe-top));
+}
+html[data-shell="mobile"] .settings-panel__tools {
+  flex-wrap: wrap;
+  padding-bottom: calc(10px + var(--hebrow-space-05));
+}
+html[data-shell="mobile"] .settings-search {
+  flex: 1 1 160px;
+  min-height: var(--hebrow-touch-target);
+  font-size: var(--hebrow-font-size-lg);
+}
+html[data-shell="mobile"] .settings-lang,
+html[data-shell="mobile"] .settings-reset {
+  min-height: var(--hebrow-touch-target);
+  font-size: var(--hebrow-font-size-lg);
+}
+html[data-shell="mobile"] .settings-body {
+  padding-bottom: calc(40px + var(--hebrow-safe-bottom));
+}
+
+/* Full-screen edge-to-edge sheets on mobile: 0 radius, no outer padding. */
+html[data-shell="mobile"] .modal {
+  padding: 0;
+  place-items: stretch;
+}
+html[data-shell="mobile"] .modal__card {
+  max-width: none;
+  max-height: none;
+  height: 100%;
+  border: 0;
+  border-radius: var(--hebrow-radius-bar);
+  padding-top: var(--hebrow-safe-top);
+  padding-bottom: var(--hebrow-safe-bottom);
+}
+html[data-shell="mobile"] .modal__head {
+  min-height: var(--hebrow-mobile-bar-h);
+}
+html[data-shell="mobile"] .modal__body {
+  padding: 16px;
+}
+html[data-shell="mobile"] .btn,
+html[data-shell="mobile"] .icon-btn,
+html[data-shell="mobile"] .settings-lang,
+html[data-shell="mobile"] .settings-reset {
+  min-height: var(--hebrow-touch-target);
+}
+html[data-shell="mobile"] .icon-btn {
+  min-width: var(--hebrow-touch-target);
+}
+/* Expand the 36x20 switch to a 44x44 hit area on touch. */
+html[data-shell="mobile"] .toggle::after {
+  content: "";
+  position: absolute;
+  inset: -12px -4px;
+}
+html[data-shell="mobile"] .sync-input,
+html[data-shell="mobile"] .setting-select,
+html[data-shell="mobile"] .setting-number,
+html[data-shell="mobile"] .setting-text {
+  min-height: var(--hebrow-touch-target);
+  font-size: var(--hebrow-font-size-lg);
+}
+html[data-shell="mobile"] .list-item,
+html[data-shell="mobile"] .cmdp__item {
+  min-height: var(--hebrow-touch-target);
+}
+html[data-shell="mobile"] .toast {
+  top: auto;
+  right: 12px;
+  bottom: calc(var(--hebrow-mobile-bar-h) + var(--hebrow-safe-bottom) + 12px);
+  max-width: calc(100vw - 24px);
+}
+
+/* ==========================================================================
+   First-run onboarding wizard
+   Overlay is a sibling of .hebrow inside #app (z 100: above settings/modal/
+   palette, below the toast at 120).
+   ========================================================================== */
+
+.onb {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--hebrow-scrim);
+}
+
+.onb__card {
+  width: min(440px, calc(100vw - 32px));
+  max-height: min(92vh, 760px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--hebrow-surface);
+  border: 1px solid var(--hebrow-border);
+  border-radius: var(--hebrow-radius-card);
+  box-shadow: var(--shadow-lg);
+  color: var(--hebrow-text);
+}
+
+.onb__head {
+  flex: 0 0 auto;
+  padding: 20px 24px 0;
+}
+.onb__status {
+  margin: 0 0 4px;
+  font-size: var(--hebrow-font-size-sm);
+  font-weight: var(--hebrow-weight-semibold);
+  letter-spacing: var(--hebrow-tracking-caps);
+  text-transform: uppercase;
+  color: var(--hebrow-muted);
+}
+.onb__title {
+  margin: 0;
+  font-size: var(--hebrow-font-size-xl);
+  line-height: var(--hebrow-line-tight);
+  font-weight: var(--hebrow-weight-semibold);
+}
+.onb__sub {
+  margin: 6px 0 0;
+  font-size: var(--hebrow-font-size-md);
+  line-height: var(--hebrow-line-normal);
+  color: var(--hebrow-muted);
+}
+.onb__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 24px;
+  overscroll-behavior: contain;
+}
+.onb__foot {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px 24px 20px;
+  border-top: 1px solid var(--hebrow-border);
+}
+.onb__foot-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.onb__skip {
+  border: 1px solid transparent;
+  border-radius: var(--hebrow-radius-control);
+  background: transparent;
+  color: var(--hebrow-muted);
+  font-family: inherit;
+  font-size: 0.9em;
+  font-weight: var(--hebrow-weight-semibold);
+  padding: 0 10px;
+  min-height: var(--hebrow-control-h);
+  cursor: pointer;
+}
+.onb__skip:hover {
+  background: var(--hebrow-hover);
+  color: var(--hebrow-text);
+}
+.onb__back.is-hidden {
+  visibility: hidden;
+}
+
+.onb__fieldset {
+  margin: 0 0 18px;
+  padding: 0;
+  border: 0;
+}
+.onb__legend {
+  display: block;
+  margin: 0 0 8px;
+  padding: 0;
+  font-size: var(--hebrow-font-size-md);
+  font-weight: var(--hebrow-weight-semibold);
+  color: var(--hebrow-text);
+}
+/* Headings receive programmatic focus for screen readers, not keyboard focus. */
+.onb__title:focus-visible,
+.onb__legend:focus-visible {
+  outline: none;
+}
+.onb__hint {
+  margin: 0;
+  font-size: var(--hebrow-font-size-sm);
+  line-height: var(--hebrow-line-normal);
+  color: var(--hebrow-muted);
+}
+
+/* Theme cards + live miniature preview */
+.onb__theme-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.onb-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--hebrow-border);
+  border-radius: var(--hebrow-radius-control);
+  background: var(--hebrow-surface);
+  cursor: pointer;
+  transition: var(--hebrow-transition-control);
+}
+.onb-card:hover {
+  background: var(--hebrow-hover);
+}
+.onb-card.is-selected {
+  border-color: var(--hebrow-accent-border);
+  background: var(--hebrow-accent-soft);
+}
+.onb-card input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.onb-card:has(input:focus-visible) {
+  outline: 2px solid var(--hebrow-focus-ring);
+  outline-offset: 2px;
+}
+.onb-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: var(--hebrow-font-size-sm);
+  font-weight: var(--hebrow-weight-semibold);
+}
+.onb-card__check {
+  visibility: hidden;
+  color: var(--hebrow-accent);
+  font-weight: var(--hebrow-weight-bold);
+}
+.onb-card.is-selected .onb-card__check {
+  visibility: visible;
+}
+
+/* Miniature window preview */
+.onb-preview {
+  display: flex;
+  flex-direction: column;
+  height: 76px;
+  overflow: hidden;
+  border: 1px solid var(--p-border);
+  border-radius: var(--hebrow-radius-sm);
+  background: var(--p-bg);
+}
+.onb-preview--light {
+  --p-bg: #ffffff;
+  --p-surface: #ffffff;
+  --p-toolbar: #f4f4f6;
+  --p-border: #e4e4e7;
+  --p-text: #18181b;
+  --p-muted: #52525b;
+}
+.onb-preview--dark {
+  --p-bg: #121214;
+  --p-surface: #121214;
+  --p-toolbar: #1c1c1f;
+  --p-border: #27272a;
+  --p-text: #f4f4f5;
+  --p-muted: #a1a1aa;
+}
+.onb-preview--system {
+  --p-bg: #ffffff;
+  --p-surface: #ffffff;
+  --p-toolbar: #f4f4f6;
+  --p-border: #e4e4e7;
+  --p-text: #18181b;
+  --p-muted: #52525b;
+}
+@media (prefers-color-scheme: dark) {
+  .onb-preview--system {
+    --p-bg: #121214;
+    --p-surface: #121214;
+    --p-toolbar: #1c1c1f;
+    --p-border: #27272a;
+    --p-text: #f4f4f5;
+    --p-muted: #a1a1aa;
+  }
+}
+.onb-preview__tabs {
+  height: 10px;
+  background: var(--p-toolbar);
+  border-bottom: 1px solid var(--p-border);
+}
+.onb-preview__bar {
+  display: flex;
+  align-items: center;
+  height: 14px;
+  padding: 0 3px;
+  background: var(--p-toolbar);
+  border-bottom: 1px solid var(--p-border);
+}
+.onb-preview__pill {
+  display: block;
+  width: 100%;
+  height: 8px;
+  border: 1px solid var(--p-border);
+  border-radius: var(--hebrow-radius-sm);
+  background: var(--p-surface);
+}
+.onb-preview__page {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px;
+  background: var(--p-surface);
+}
+.onb-preview__line {
+  display: block;
+  height: 4px;
+  border-radius: var(--hebrow-radius-sm);
+  background: var(--p-muted);
+  opacity: 0.55;
+}
+.onb-preview__line--title {
+  width: 60%;
+  height: 6px;
+  background: var(--p-text);
+  opacity: 0.85;
+}
+.onb-preview__line--short {
+  width: 45%;
+}
+
+/* Privacy switch row */
+.onb-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px;
+  border: 1px solid var(--hebrow-border);
+  border-radius: var(--hebrow-radius-control);
+  background: var(--hebrow-surface);
+  cursor: pointer;
+}
+.onb-toggle-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.onb-toggle-title {
+  font-weight: var(--hebrow-weight-semibold);
+}
+.onb-toggle-desc {
+  font-size: var(--hebrow-font-size-sm);
+  line-height: var(--hebrow-line-normal);
+  color: var(--hebrow-muted);
+}
+
+/* Search engine radio cards */
+.onb__engine-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.onb-engine {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 56px;
+  padding: 8px;
+  border: 1px solid var(--hebrow-border);
+  border-radius: var(--hebrow-radius-control);
+  background: var(--hebrow-surface);
+  text-align: center;
+  cursor: pointer;
+  font-size: var(--hebrow-font-size-sm);
+  font-weight: var(--hebrow-weight-semibold);
+}
+.onb-engine.is-selected {
+  border-color: var(--hebrow-accent-border);
+  background: var(--hebrow-accent-soft);
+}
+.onb-engine input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.onb-engine:has(input:focus-visible) {
+  outline: 2px solid var(--hebrow-focus-ring);
+  outline-offset: 2px;
+}
+.onb-engine__check {
+  visibility: hidden;
+  color: var(--hebrow-accent);
+}
+.onb-engine.is-selected .onb-engine__check {
+  visibility: visible;
+}
+
+/* Sync step */
+.onb__fields {
+  display: grid;
+  gap: 8px;
+}
+.onb__label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--hebrow-font-size-sm);
+  font-weight: var(--hebrow-weight-semibold);
+  color: var(--hebrow-muted);
+}
+.onb__input {
+  width: 100%;
+  min-height: var(--hebrow-control-h);
+  padding: 0 10px;
+  border: 1px solid var(--hebrow-border);
+  border-radius: var(--hebrow-radius-control);
+  background: var(--hebrow-surface);
+  color: var(--hebrow-text);
+  font-family: inherit;
+  font-size: 1em;
+}
+.onb__input:focus-visible {
+  border-color: var(--hebrow-accent);
+  outline: 2px solid var(--hebrow-focus-ring);
+  outline-offset: 2px;
+}
+.onb__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.onb__connected {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--hebrow-border);
+  border-radius: var(--hebrow-radius-control);
+  background: var(--hebrow-surface);
+  font-size: var(--hebrow-font-size-md);
+}
+.onb__connected-badge {
+  padding: 2px 7px;
+  border: 1px solid var(--hebrow-border-strong);
+  border-radius: var(--hebrow-radius-sm);
+  background: var(--hebrow-surface2);
+  color: var(--hebrow-success);
+  font-size: var(--hebrow-font-size-xs);
+  font-weight: var(--hebrow-weight-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.onb__error {
+  min-height: 1.2em;
+  margin: 10px 0 0;
+  font-size: var(--hebrow-font-size-sm);
+  line-height: var(--hebrow-line-normal);
+  color: var(--hebrow-danger);
+  overflow-wrap: anywhere;
+}
+
+html[data-shell="mobile"] .onb {
+  padding: 0;
+  place-items: stretch;
+}
+html[data-shell="mobile"] .onb__card {
+  width: 100%;
+  max-height: none;
+  height: 100%;
+  border: 0;
+  border-radius: var(--hebrow-radius-bar);
+  padding-top: var(--hebrow-safe-top);
+}
+html[data-shell="mobile"] .onb__head {
+  padding: 18px 16px 0;
+}
+html[data-shell="mobile"] .onb__body {
+  padding: 16px;
+}
+html[data-shell="mobile"] .onb__foot {
+  padding: 12px 16px calc(16px + var(--hebrow-safe-bottom));
+}
+html[data-shell="mobile"] .onb__foot .btn,
+html[data-shell="mobile"] .onb__skip,
+html[data-shell="mobile"] .onb__input,
+html[data-shell="mobile"] .onb-toggle-row {
+  min-height: var(--hebrow-touch-target);
+}
+html[data-shell="mobile"] .onb__input {
+  font-size: var(--hebrow-font-size-lg);
+}
+html[data-shell="mobile"] .onb__engine-grid {
+  grid-template-columns: 1fr;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onb-card,
+  .onb-preview,
+  .toggle__slider,
+  .toggle__slider::before {
+    transition: none;
+  }
 }

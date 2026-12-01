@@ -1,0 +1,209 @@
+/* ==========================================================================
+   Hebrow - Design Tokens
+   Native browser chrome palette (Firefox / Arc / modern Chromium inspired).
+
+   Contract
+   - :root is the default DARK theme.
+   - html.light is the LIGHT theme (app.ts toggles this class).
+   - Flat, opaque surfaces; neutral elevation; compact 4/6/8px geometry.
+   - Import order: design-tokens.css FIRST, then styles.css.
+
+   Note: app.ts writes --hebrow-radius and --hebrow-font-scale inline from
+   Settings. Accent colours are fixed by this file; there is no accent picker.
+   See docs/UI_DESIGN_SYSTEM.md "Integration notes".
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* --- Surfaces ---------------------------------------------------------- */
+  --hebrow-bg: #121214;          /* window canvas / recessed wells */
+  --hebrow-surface: #121214;     /* primary surface: cards, modals, inputs */
+  --hebrow-surface2: #1c1c1f;    /* secondary fill: chips, grouped rows */
+  --hebrow-toolbar: #1c1c1f;     /* tab strip, toolbar, bookmark bar, sidebar */
+  --hebrow-hover: #26262a;       /* hover fill */
+  --hebrow-active: #2e2e33;      /* pressed / selected fill */
+
+  /* --- Borders and overlay ----------------------------------------------- */
+  --hebrow-border: #27272a;       /* crisp 1px divider / control border */
+  --hebrow-border-strong: #71717a; /* 3:1 boundary where WCAG 1.4.11 needs it */
+  --hebrow-scrim: rgba(0, 0, 0, 0.62);
+
+  /* --- Text -------------------------------------------------------------- */
+  --hebrow-text: #f4f4f5;
+  --hebrow-muted: #a1a1aa;
+  --hebrow-faint: #71717a;        /* decorative icons / disabled only */
+  --hebrow-on-accent: #ffffff;
+
+  /* --- Accent ------------------------------------------------------------ */
+  --hebrow-accent: #3b82f6;       /* focus, active, links, selected */
+  --hebrow-accent-2: #60a5fa;     /* secondary emphasis */
+  --hebrow-accent-fill: #2563eb;  /* solid primary CTA fill (white text) */
+  --hebrow-accent-fill-hover: #1d4ed8;
+  --hebrow-accent-soft: rgba(59, 130, 246, 0.16);
+  --hebrow-accent-border: rgba(59, 130, 246, 0.38);
+  --hebrow-focus-ring: #3b82f6;
+  --hebrow-selection: rgba(59, 130, 246, 0.32);
+
+  /* --- Status ------------------------------------------------------------ */
+  --hebrow-success: #3fb950;
+  --hebrow-warning: #d29922;
+  --hebrow-danger: #f85149;
+  --hebrow-info: #3b82f6;
+
+  /* --- Radii: 4 / 6 / 8 / 0 only ----------------------------------------- */
+  --hebrow-radius: 8px;
+  --hebrow-radius-sm: 4px;
+  --hebrow-radius-control: 6px;
+  /* Cards/modals follow the user radius setting (default 8, clamped to 8). */
+  --hebrow-radius-card: var(--hebrow-radius, 8px);
+  --hebrow-radius-bar: 0px; /* edge-to-edge mobile bars and full-screen sheets */
+
+  /* --- Layout ------------------------------------------------------------ */
+  --hebrow-chrome-h: 84px;      /* tab strip 36 + toolbar 48 */
+  --hebrow-tabstrip-h: 36px;
+  --hebrow-toolbar-h: 48px;
+  --hebrow-mobile-bar-h: 56px;
+  --hebrow-control-h: 32px;
+  --hebrow-control-h-sm: 28px;
+  --hebrow-touch-target: 44px;
+  --hebrow-sidebar-w: 224px;
+  --hebrow-omnibox-max: 820px;
+  --hebrow-safe-top: env(safe-area-inset-top, 0px);
+  --hebrow-safe-right: env(safe-area-inset-right, 0px);
+  --hebrow-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --hebrow-safe-left: env(safe-area-inset-left, 0px);
+
+  /* --- Typography -------------------------------------------------------- */
+  --hebrow-font-sans: "Segoe UI", "Inter", "Noto Sans Hebrew", system-ui,
+    -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --hebrow-font-mono: "Cascadia Code", "JetBrains Mono", ui-monospace,
+    SFMono-Regular, Menlo, Consolas, monospace;
+  --hebrow-font-scale: 1;
+  --hebrow-font-size-xs: 11px;
+  --hebrow-font-size-sm: 12px;
+  --hebrow-font-size-md: 13px;
+  --hebrow-font-size-base: 14px;
+  --hebrow-font-size-lg: 16px;
+  --hebrow-font-size-xl: 20px;
+  --hebrow-font-size-2xl: 24px;
+  --hebrow-font-size-3xl: 30px;
+  --hebrow-line-tight: 1.25;
+  --hebrow-line-normal: 1.5;
+  --hebrow-line-relaxed: 1.65;
+  --hebrow-weight-regular: 400;
+  --hebrow-weight-medium: 500;
+  --hebrow-weight-semibold: 600;
+  --hebrow-weight-bold: 700;
+  --hebrow-tracking-caps: 0.06em;
+
+  /* --- Spacing (4px base) ------------------------------------------------ */
+  --hebrow-space-05: 2px;
+  --hebrow-space-1: 4px;
+  --hebrow-space-2: 8px;
+  --hebrow-space-3: 12px;
+  --hebrow-space-4: 16px;
+  --hebrow-space-5: 20px;
+  --hebrow-space-6: 24px;
+  --hebrow-space-8: 32px;
+  --hebrow-space-10: 40px;
+  --hebrow-space-12: 48px;
+  --hebrow-space-16: 64px;
+
+  /* --- Motion ------------------------------------------------------------ */
+  --hebrow-ease: cubic-bezier(0.2, 0, 0, 1);
+  --hebrow-duration-fast: 120ms;
+  --hebrow-duration: 160ms;
+  --hebrow-duration-slow: 240ms;
+  --hebrow-transition-control: color var(--hebrow-duration-fast) var(--hebrow-ease),
+    background-color var(--hebrow-duration-fast) var(--hebrow-ease),
+    border-color var(--hebrow-duration-fast) var(--hebrow-ease),
+    box-shadow var(--hebrow-duration-fast) var(--hebrow-ease);
+  --hebrow-transition-panel: opacity var(--hebrow-duration) var(--hebrow-ease),
+    transform var(--hebrow-duration) var(--hebrow-ease);
+
+  /* --- Elevation: neutral, soft, no colored glow ------------------------- */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.45);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+html.light {
+  color-scheme: light;
+
+  /* --- Surfaces ---------------------------------------------------------- */
+  --hebrow-bg: #f4f4f6;
+  --hebrow-surface: #ffffff;
+  --hebrow-surface2: #f4f4f6;
+  --hebrow-toolbar: #f4f4f6;
+  --hebrow-hover: #ededf0;
+  --hebrow-active: #e4e4e7;
+
+  /* --- Borders and overlay ----------------------------------------------- */
+  --hebrow-border: #e4e4e7;
+  --hebrow-border-strong: #85858c;
+  --hebrow-scrim: rgba(24, 24, 27, 0.42);
+
+  /* --- Text -------------------------------------------------------------- */
+  --hebrow-text: #18181b;
+  --hebrow-muted: #52525b;
+  --hebrow-faint: #6b6b74;
+  --hebrow-on-accent: #ffffff;
+
+  /* --- Accent ------------------------------------------------------------ */
+  --hebrow-accent: #2563eb;
+  --hebrow-accent-2: #1d4ed8;
+  --hebrow-accent-fill: #2563eb;
+  --hebrow-accent-fill-hover: #1d4ed8;
+  --hebrow-accent-soft: rgba(37, 99, 235, 0.1);
+  --hebrow-accent-border: rgba(37, 99, 235, 0.28);
+  --hebrow-focus-ring: #2563eb;
+  --hebrow-selection: rgba(37, 99, 235, 0.22);
+
+  /* --- Status ------------------------------------------------------------ */
+  --hebrow-success: #1a7f37;
+  --hebrow-warning: #9a6700;
+  --hebrow-danger: #cf222e;
+  --hebrow-info: #2563eb;
+
+  /* --- Elevation --------------------------------------------------------- */
+  --shadow-xs: 0 1px 2px rgba(24, 24, 27, 0.05);
+  --shadow-sm: 0 1px 3px rgba(24, 24, 27, 0.08);
+  --shadow: 0 1px 2px rgba(24, 24, 27, 0.06), 0 8px 24px rgba(24, 24, 27, 0.1);
+  --shadow-lg: 0 16px 40px rgba(24, 24, 27, 0.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --hebrow-duration-fast: 1ms;
+    --hebrow-duration: 1ms;
+    --hebrow-duration-slow: 1ms;
+  }
+}
+
+/* ==========================================================================
+   Base integration layer
+   Small, dependency-free defaults that the shell styles should not remove.
+   ========================================================================== */
+
+html {
+  accent-color: var(--hebrow-accent);
+  -webkit-text-size-adjust: 100%;
+}
+
+::selection {
+  background: var(--hebrow-selection);
+  color: var(--hebrow-text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--hebrow-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Outranks a single legacy class that removed the input outline. */
+.hebrow :focus-visible {
+  outline: 2px solid var(--hebrow-focus-ring);
+  outline-offset: 2px;
+}

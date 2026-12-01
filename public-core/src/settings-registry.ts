@@ -18,7 +18,7 @@ export type SettingsCategory =
   | "network"
   | "shortcuts";
 
-export type SettingType = "boolean" | "number" | "string" | "select" | "color";
+export type SettingType = "boolean" | "number" | "string" | "select";
 
 export interface SettingOption {
   value: string;
@@ -59,15 +59,12 @@ export const SETTINGS: SettingDefinition[] = [
   // ------------------------------------------------------------------
   // Appearance
   // ------------------------------------------------------------------
-  { id: "theme", category: "appearance", type: "select", default: "dark", defaultOn: true, label: "Theme", desc: "Deep AMOLED dark by default; crisp light theme also available.", options: [
+  { id: "theme", category: "appearance", type: "select", default: "dark", defaultOn: true, label: "Theme", desc: "Neutral native dark by default; crisp light theme also available.", options: [
     { value: "dark", labelKey: "settings.theme.dark" },
     { value: "light", labelKey: "settings.theme.light" },
     { value: "system", labelKey: "settings.theme.system" },
   ] },
-  { id: "accentColor", category: "appearance", type: "color", default: "#6ee7b7", label: "Accent color" },
-  { id: "accentColor2", category: "appearance", type: "color", default: "#5b8cff", label: "Secondary accent" },
-  { id: "micaEffect", category: "appearance", type: "boolean", default: false, label: "Mica / acrylic blur", desc: "Windows Mica / Acrylic transparency on the shell UI." },
-  { id: "borderRadius", category: "appearance", type: "number", default: 10, min: 0, max: 24, label: "Border radius" },
+  { id: "borderRadius", category: "appearance", type: "number", default: 8, min: 0, max: 8, label: "Border radius" },
   { id: "tabLayout", category: "appearance", type: "select", default: "top", label: "Tab layout", desc: "Top horizontal tabs, or Arc-style left vertical sidebar.", options: [
     { value: "top", labelKey: "settings.tabLayout.top" },
     { value: "left", labelKey: "settings.tabLayout.left" },
@@ -196,7 +193,6 @@ export const SETTINGS: SettingDefinition[] = [
   { id: "shortcutScreenshot", category: "shortcuts", type: "string", default: "Ctrl+Shift+S", label: "Screenshot" },
   { id: "shortcutSplitView", category: "shortcuts", type: "string", default: "Ctrl+Shift+D", label: "Split view" },
   { id: "experimentalWebGPU", category: "shortcuts", type: "boolean", default: false, label: "Experimental WebGPU", hidden: true },
-  { id: "experimentalMica", category: "shortcuts", type: "boolean", default: false, label: "Experimental Mica", hidden: true },
   { id: "experimentalTabGroups", category: "shortcuts", type: "boolean", default: false, label: "Tab groups", hidden: true },
   { id: "experimentalVerticalTabs", category: "shortcuts", type: "boolean", default: false, label: "Vertical tabs", hidden: true },
   { id: "experimentalWorkspaces", category: "shortcuts", type: "boolean", default: false, label: "Workspaces", hidden: true },
@@ -257,7 +253,9 @@ export function findSetting(id: string): SettingDefinition | undefined {
 }
 
 export function resetSettings(): void {
-  cache = load();
+  const defaults: Record<string, boolean | number | string> = {};
+  for (const s of SETTINGS) defaults[s.id] = s.default;
+  cache = defaults;
   persist();
 }
 

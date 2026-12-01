@@ -1,0 +1,573 @@
+/* ==========================================================================
+   Hebrow — mobile browser shell
+   One bottom navigation bar (56px + safe-area) containing the compact
+   URL/search input, Back, Forward, tab counter and the ⋮ menu.
+   Every colour and radius comes from design-tokens.css.
+   ========================================================================== */
+
+.mobile-shell {
+  position: fixed;
+  inset: 0;
+  /* Above the page geometry, below the host overlay layers. */
+  z-index: 50;
+  pointer-events: none;
+  color: var(--hebrow-text);
+  font-family: var(--hebrow-font-sans);
+  line-height: var(--hebrow-line-tight);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-shell,
+.mobile-shell *,
+.mobile-shell *::before,
+.mobile-shell *::after {
+  box-sizing: border-box;
+}
+
+.mobile-shell[hidden] {
+  display: none !important;
+}
+
+.mobile-shell button,
+.mobile-shell input {
+  font-family: inherit;
+}
+
+.mobile-shell button {
+  touch-action: manipulation;
+}
+
+.mobile-shell svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mobile-shell .mobile-shell__dots {
+  stroke-width: 2.6;
+}
+
+/* --------------------------------------------------------------------------
+   Bottom navigation bar (edge-to-edge, 0 radius, safe-area aware)
+   -------------------------------------------------------------------------- */
+
+.mobile-shell .mobile-shell__bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: calc(var(--hebrow-mobile-bar-h, 56px) + env(safe-area-inset-bottom, 0px));
+  padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+    env(safe-area-inset-left, 0px);
+  pointer-events: auto;
+  background: var(--hebrow-toolbar);
+  border-top: 1px solid var(--hebrow-border);
+  border-radius: var(--hebrow-radius-bar);
+}
+
+.mobile-shell .mobile-shell__omnibox {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+  margin-inline-start: 8px;
+  padding: 0 8px;
+  background: var(--hebrow-surface);
+  border: 1px solid var(--hebrow-border);
+  border-radius: var(--hebrow-radius-control);
+}
+
+.mobile-shell .mobile-shell__omnibox:focus-within {
+  border-color: var(--hebrow-accent);
+  box-shadow: 0 0 0 3px var(--hebrow-accent-soft);
+}
+
+.mobile-shell .mobile-shell__shield {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  color: var(--hebrow-text);
+}
+
+.mobile-shell .mobile-shell__shield svg {
+  width: 16px;
+  height: 16px;
+}
+
+.mobile-shell .mobile-shell__shield.is-off {
+  color: var(--hebrow-muted);
+}
+
+.mobile-shell .mobile-shell__address {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--hebrow-radius-control);
+  background: transparent;
+  color: var(--hebrow-text);
+  font-size: var(--hebrow-font-size-lg);
+  line-height: var(--hebrow-line-tight);
+  text-overflow: ellipsis;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.mobile-shell .mobile-shell__address:focus-visible {
+  outline: 2px solid var(--hebrow-focus-ring);
+  outline-offset: -2px;
+}
+
+.mobile-shell .mobile-shell__address::placeholder {
+  color: var(--hebrow-muted);
+  opacity: 1;
+}
+
+.mobile-shell .mobile-shell__blocked {
+  flex: 0 0 auto;
+  min-width: 22px;
+  padding: 1px 5px;
+  border: 1px solid var(--hebrow-border);
+  border-radius: var(--hebrow-radius-sm);
+  background: var(--hebrow-accent-soft);
+  color: var(--hebrow-accent);
+  font-size: var(--hebrow-font-size-xs);
+  font-weight: var(--hebrow-weight-bold);
+  line-height: var(--hebrow-line-tight);
+  text-align: center;
+}
+
+.mobile-shell .mobile-shell__blocked[hidden] {
+  display: none;
+}
+
+.mobile-shell .mobile-shell__btn {
+  position: relative;
+  flex: 0 0 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--hebrow-radius-control);
+  background: transparent;
+  color: var(--hebrow-muted);
+  cursor: pointer;
+  transition: var(--hebrow-transition-control);
+}
+
+.mobile-shell .mobile-shell__btn:last-child {
+  margin-inline-end: 8px;
+}
+
+.mobile-shell .mobile-shell__btn:hover {
+  color: var(--hebrow-text);
+}
+
+.mobile-shell .mobile-shell__btn:active {
+  background: var(--hebrow-active);
+  color: var(--hebrow-text);
+}
+
+.mobile-shell .mobile-shell__btn:disabled {
+  color: var(--hebrow-faint);
+  opacity: 0.5;
+  cursor: default;
+  background: transparent;
+}
+
+.mobile-shell .mobile-shell__badge {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 7px);
+  min-width: 18px;
+  height: 16px;
+  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--hebrow-toolbar);
+  border-radius: var(--hebrow-radius-sm);
+  background: var(--hebrow-accent-fill);
+  color: var(--hebrow-on-accent);
+  font-size: 10px;
+  font-weight: var(--hebrow-weight-bold);
+  line-height: 1;
+}
+
+.mobile-shell .mobile-shell__badge[hidden] {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   Sheets (tabs + overflow menu): edge-to-edge, 0 radius, safe-area aware
+   -------------------------------------------------------------------------- */
+
+.mobile-shell .mobile-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  pointer-events: auto;
+}
+
+.mobile-shell .mobile-sheet[hidden] {
+  display: none;
+}
+
+.mobile-shell .mobile-sheet__backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--hebrow-scrim);
+}
+
+.mobile-shell .mobile-sheet__panel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: min(78vh, 78dvh);
+  min-height: 0;
+  padding: 0 0 env(safe-area-inset-bottom, 0px);
+  background: var(--hebrow-surface);
+  color: var(--hebrow-text);
+  border-top: 1px solid var(--hebrow-border);
+  border-radius: var(--hebrow-radius-bar);
+}
+
+.mobile-shell .mobile-sheet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-height: 52px;
+  padding: 4px 6px 4px 16px;
+  border-bottom: 1px solid var(--hebrow-border);
+}
+
+.mobile-shell .mobile-sheet__title {
+  margin: 0;
+  font-size: var(--hebrow-font-size-lg);
+  font-weight: var(--hebrow-weight-semibold);
+}
+
+.mobile-shell .mobile-sheet__count {
+  margin-inline-start: 4px;
+  color: var(--hebrow-muted);
+  font-weight: var(--hebrow-weight-regular);
+}
+
+.mobile-shell .mobile-shell__icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--hebrow-radius-control);
+  background: transparent;
+  color: var(--hebrow-muted);
+  cursor: pointer;
+}
+
+.mobile-shell .mobile-shell__icon:hover,
+.mobile-shell .mobile-shell__icon:active {
+  color: var(--hebrow-text);
+  background: var(--hebrow-hover);
+}
+
+/* ---- new tab action ---- */
+
+.mobile-shell .mobile-shell__newtab {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--hebrow-border);
+}
+
+.mobile-shell .mobile-shell__action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--hebrow-border);
+  border-radius: var(--hebrow-radius-control);
+  background: transparent;
+  color: var(--hebrow-text);
+  font-size: var(--hebrow-font-size-base);
+  font-weight: var(--hebrow-weight-semibold);
+  cursor: pointer;
+}
+
+.mobile-shell .mobile-shell__action:hover,
+.mobile-shell .mobile-shell__action:active {
+  background: var(--hebrow-hover);
+}
+
+.mobile-shell .mobile-shell__action svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* ---- tab list ---- */
+
+.mobile-shell .mobile-sheet__tabs {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 12px 16px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mobile-shell .mobile-sheet__tab {
+  display: flex;
+  align-items: stretch;
+  min-height: 56px;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--hebrow-surface);
+  border: 1px solid var(--hebrow-border);
+  border-radius: var(--hebrow-radius-control);
+}
+
+.mobile-shell .mobile-sheet__tab.is-active {
+  background: var(--hebrow-accent-soft);
+  border-color: var(--hebrow-accent-border);
+}
+
+.mobile-shell .mobile-sheet__tab-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 4px 8px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.mobile-shell .mobile-sheet__tab-dot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--hebrow-border-strong);
+}
+
+.mobile-shell .mobile-sheet__tab.is-active .mobile-sheet__tab-dot {
+  background: var(--hebrow-accent);
+}
+
+.mobile-shell .mobile-sheet__tab-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mobile-shell .mobile-sheet__tab-title {
+  color: var(--hebrow-text);
+  font-size: var(--hebrow-font-size-base);
+  font-weight: var(--hebrow-weight-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobile-shell .mobile-sheet__tab-url {
+  color: var(--hebrow-muted);
+  font-size: var(--hebrow-font-size-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobile-shell .mobile-sheet__tab-close {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--hebrow-muted);
+  cursor: pointer;
+}
+
+.mobile-shell .mobile-sheet__tab-close:hover,
+.mobile-shell .mobile-sheet__tab-close:active {
+  color: var(--hebrow-text);
+  background: var(--hebrow-hover);
+}
+
+.mobile-shell .mobile-sheet__tab-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.mobile-shell .mobile-sheet__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 96px;
+  border: 1px dashed var(--hebrow-border);
+  border-radius: var(--hebrow-radius-control);
+  color: var(--hebrow-muted);
+  font-size: var(--hebrow-font-size-base);
+}
+
+/* ---- overflow menu ---- */
+
+.mobile-shell .mobile-shell__menu {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mobile-shell .mobile-shell__menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--hebrow-radius-control);
+  background: transparent;
+  color: var(--hebrow-text);
+  font-size: var(--hebrow-font-size-base);
+  text-align: start;
+  cursor: pointer;
+}
+
+.mobile-shell .mobile-shell__menu-item:hover,
+.mobile-shell .mobile-shell__menu-item:active {
+  background: var(--hebrow-hover);
+}
+
+.mobile-shell .mobile-shell__menu-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  color: var(--hebrow-muted);
+}
+
+.mobile-shell .mobile-shell__menu-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobile-shell .mobile-shell__switch {
+  flex: 0 0 auto;
+  min-width: 46px;
+  padding: 2px 7px;
+  border: 1px solid var(--hebrow-border);
+  border-radius: var(--hebrow-radius-sm);
+  color: var(--hebrow-muted);
+  font-size: var(--hebrow-font-size-xs);
+  font-weight: var(--hebrow-weight-semibold);
+  text-align: center;
+}
+
+.mobile-shell .mobile-shell__menu-item.is-on .mobile-shell__menu-icon {
+  color: var(--hebrow-accent);
+}
+
+.mobile-shell .mobile-shell__menu-item.is-on .mobile-shell__switch {
+  border-color: var(--hebrow-accent-border);
+  background: var(--hebrow-accent-soft);
+  color: var(--hebrow-text);
+}
+
+/* --------------------------------------------------------------------------
+   Focus + reduced motion
+   -------------------------------------------------------------------------- */
+
+.mobile-shell .mobile-shell__address:focus-visible,
+.mobile-shell .mobile-shell__btn:focus-visible,
+.mobile-shell .mobile-shell__icon:focus-visible,
+.mobile-shell .mobile-shell__action:focus-visible,
+.mobile-shell .mobile-shell__menu-item:focus-visible,
+.mobile-shell .mobile-sheet__tab-main:focus-visible,
+.mobile-shell .mobile-sheet__tab-close:focus-visible {
+  outline: 2px solid var(--hebrow-focus-ring);
+  outline-offset: 2px;
+}
+
+.mobile-shell .mobile-shell__address:focus-visible,
+.mobile-shell .mobile-sheet__tab-main:focus-visible,
+.mobile-shell .mobile-sheet__tab-close:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-shell .mobile-shell__btn {
+    transition: none;
+  }
+}
+
+/* Non-forced desktop never shows the shell, even if a caller forgets the JS
+   guard. Forced mobile (Android at any width) keeps it visible. */
+@media (min-width: 768px) {
+  .mobile-shell:not(.is-forced) {
+    display: none !important;
+  }
+}

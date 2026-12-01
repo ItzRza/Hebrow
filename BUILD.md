@@ -45,8 +45,8 @@ Artifacts:
 | Artifact | Path |
 | --- | --- |
 | Portable binary | `src-tauri\target\release\hebrow.exe` |
-| NSIS installer | `src-tauri\target\release\bundle\nsis\Hebrow_1.0.0_x64-setup.exe` |
-| MSI installer | `src-tauri\target\release\bundle\msi\Hebrow_1.0.0_x64_en-US.msi` |
+| NSIS installer | `src-tauri\target\release\bundle\nsis\Hebrow_1.0.1_x64-setup.exe` |
+| MSI installer | `src-tauri\target\release\bundle\msi\Hebrow_1.0.1_x64_en-US.msi` |
 
 Only one installer format:
 
@@ -91,16 +91,16 @@ Artifacts:
 
 | Artifact | Path |
 | --- | --- |
-| Debian package | `src-tauri/target/release/bundle/deb/Hebrow_1.0.0_amd64.deb` |
-| AppImage | `src-tauri/target/release/bundle/appimage/Hebrow_1.0.0_amd64.AppImage` |
+| Debian package | `src-tauri/target/release/bundle/deb/Hebrow_1.0.1_amd64.deb` |
+| AppImage | `src-tauri/target/release/bundle/appimage/Hebrow_1.0.1_amd64.AppImage` |
 | Portable binary | `src-tauri/target/release/hebrow` |
 
 Install/test:
 
 ```bash
-sudo apt install ./src-tauri/target/release/bundle/deb/Hebrow_1.0.0_amd64.deb
-chmod +x src-tauri/target/release/bundle/appimage/Hebrow_1.0.0_amd64.AppImage
-./src-tauri/target/release/bundle/appimage/Hebrow_1.0.0_amd64.AppImage
+sudo apt install ./src-tauri/target/release/bundle/deb/Hebrow_1.0.1_amd64.deb
+chmod +x src-tauri/target/release/bundle/appimage/Hebrow_1.0.1_amd64.AppImage
+./src-tauri/target/release/bundle/appimage/Hebrow_1.0.1_amd64.AppImage
 ```
 
 ## 4. Android `.apk`

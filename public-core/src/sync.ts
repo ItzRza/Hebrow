@@ -213,7 +213,7 @@ async function registerDevice(session: SyncSession): Promise<void> {
         device_id: getDeviceId(),
         device_name: getDeviceName(),
         platform: getPlatform(),
-        app_version: "1.0.0",
+        app_version: "1.0.1",
       }),
     },
     20_000
@@ -274,7 +274,7 @@ export async function uploadBlob(
         device_name: getDeviceName(),
         kind,
         platform: getPlatform(),
-        app_version: "1.0.0",
+        app_version: "1.0.1",
         client_updated_at: new Date().toISOString(),
         blob,
       }),
