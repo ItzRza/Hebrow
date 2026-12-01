@@ -340,5 +340,6 @@ entry point and map `SecretStore` values to `POCKETBASE_URL`, `PB_ADMIN_EMAIL`,
       `GET /api/sync/{device}` → decrypt on a second device.
 - [ ] Verify `/healthz` and `/readyz`; configure uptime alerts.
 - [ ] Back up PocketBase `pb_data/` and test restore.
+- [ ] Verify release signatures and checksums per [`docs/SIGNING.md`](docs/SIGNING.md).
 - [ ] Run the secret scan (`gitleaks detect --config .gitleaks.toml`) and ensure no
-      `.env`, keystore, or token is committed.
+      `.env`, keystore, token, or private signing key is committed.

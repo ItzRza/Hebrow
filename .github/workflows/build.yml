@@ -90,30 +90,35 @@ jobs:
 
       - name: Prepare Android signing key
         env:
-          ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          if [ -n "${ANDROID_KEY_BASE64:-}" ]; then
-            printf '%s' "$ANDROID_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/hebrow.keystore"
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/hebrow-release.jks"
             key_alias="${ANDROID_KEY_ALIAS:-hebrow}"
-            password="${ANDROID_KEY_PASSWORD:?ANDROID_KEY_PASSWORD must be set when ANDROID_KEY_BASE64 is set}"
+            store_password="${ANDROID_KEYSTORE_PASSWORD:?ANDROID_KEYSTORE_PASSWORD must be set when ANDROID_KEYSTORE_BASE64 is set}"
+            key_password="${ANDROID_KEY_PASSWORD:-$store_password}"
           else
+            # Fork/local fallback: keep artifacts installable without repository secrets.
             key_alias="hebrow-ci"
-            password="hebrow-ci"
+            store_password="hebrow-ci"
+            key_password="hebrow-ci"
             keytool -genkeypair -noprompt \
-              -keystore "$RUNNER_TEMP/hebrow.keystore" \
+              -keystore "$RUNNER_TEMP/hebrow-release.jks" \
               -storetype PKCS12 \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -alias "$key_alias" \
-              -storepass "$password" -keypass "$password" \
+              -storepass "$store_password" -keypass "$key_password" \
               -dname "CN=Hebrow CI, OU=CI, O=Hebrow, C=US"
           fi
           {
-            echo "ANDROID_KEYSTORE=$RUNNER_TEMP/hebrow.keystore"
+            echo "ANDROID_KEYSTORE=$RUNNER_TEMP/hebrow-release.jks"
             echo "ANDROID_KEY_ALIAS=$key_alias"
-            echo "ANDROID_KEY_PASSWORD=$password"
+            echo "ANDROID_KEYSTORE_PASSWORD=$store_password"
+            echo "ANDROID_KEY_PASSWORD=$key_password"
           } >> "$GITHUB_ENV"
 
       - name: Sign APK
@@ -129,7 +134,7 @@ jobs:
           "$build_tools/apksigner" sign \
             --ks "$ANDROID_KEYSTORE" \
             --ks-key-alias "$ANDROID_KEY_ALIAS" \
-            --ks-pass "pass:$ANDROID_KEY_PASSWORD" \
+            --ks-pass "pass:$ANDROID_KEYSTORE_PASSWORD" \
             --key-pass "pass:$ANDROID_KEY_PASSWORD" \
             --out hebrow-android.apk \
             "$apk"
@@ -147,6 +152,9 @@ jobs:
     name: Linux bundles
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      LINUX_GPG_PRIVATE_KEY: ${{ secrets.LINUX_GPG_PRIVATE_KEY }}
+      LINUX_GPG_PASSPHRASE: ${{ secrets.LINUX_GPG_PASSPHRASE }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
@@ -154,7 +162,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            build-essential curl wget file pkg-config patchelf \
+            build-essential curl wget file pkg-config patchelf gnupg \
             libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
             librsvg2-dev libxdo-dev libssl-dev \
             libclang-dev libxcb1-dev libxrandr-dev libdbus-1-dev \
@@ -189,10 +197,65 @@ jobs:
           uploadWorkflowArtifacts: true
           workflowArtifactNamePattern: 'hebrow-linux-[arch]-[bundle]'
 
+      - name: Import Linux release signing key
+        if: ${{ env.LINUX_GPG_PRIVATE_KEY != '' }}
+        run: |
+          set -euo pipefail
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -p "$GNUPGHOME"
+          chmod 700 "$GNUPGHOME"
+          # The public half is required before the PGPy-generated secret key can
+          # be resolved by GnuPG in the runner keyring.
+          gpg --batch --import public-signing-key.asc
+          printf '%s' "$LINUX_GPG_PRIVATE_KEY" | gpg --batch --import
+          fingerprint="$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr:/ { print $10; exit }')"
+          test -n "$fingerprint"
+          {
+            echo "GNUPGHOME=$GNUPGHOME"
+            echo "GPG_FINGERPRINT=$fingerprint"
+          } >> "$GITHUB_ENV"
+
+      - name: Sign Linux bundles and checksums
+        if: ${{ env.LINUX_GPG_PRIVATE_KEY != '' }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-signatures
+          : > release-signatures/SHA256SUMS.txt
+          while IFS= read -r -d '' file; do
+            base="$(basename "$file")"
+            gpg --batch --yes --pinentry-mode loopback \
+              --passphrase "$LINUX_GPG_PASSPHRASE" \
+              --local-user "$GPG_FINGERPRINT" \
+              --armor --detach-sign \
+              --output "release-signatures/$base.asc" "$file"
+            (cd "$(dirname "$file")" && sha256sum "$base") >> release-signatures/SHA256SUMS.txt
+          done < <(find public-core/src-tauri/target/release/bundle -type f \( -name '*.deb' -o -name '*.AppImage' \) -print0)
+          test -s release-signatures/SHA256SUMS.txt
+          sort -k2 release-signatures/SHA256SUMS.txt -o release-signatures/SHA256SUMS.txt
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase "$LINUX_GPG_PASSPHRASE" \
+            --local-user "$GPG_FINGERPRINT" \
+            --armor --detach-sign \
+            --output release-signatures/SHA256SUMS.txt.asc \
+            release-signatures/SHA256SUMS.txt
+          ls -l release-signatures
+
+      - name: Upload Linux signatures and checksums
+        if: ${{ env.LINUX_GPG_PRIVATE_KEY != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: hebrow-linux-signatures
+          path: release-signatures/*
+          if-no-files-found: error
+          retention-days: 30
+
   windows:
     name: Windows bundles
     runs-on: windows-latest
     timeout-minutes: 60
+    env:
+      # GitHub does not allow the secrets context in `if:`; expose it via env.
+      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
@@ -222,8 +285,55 @@ jobs:
         with:
           projectPath: public-core
           args: --bundles msi,nsis
-          uploadWorkflowArtifacts: true
-          workflowArtifactNamePattern: 'hebrow-windows-[arch]-[bundle]'
+          uploadWorkflowArtifacts: false
+
+      - name: Collect Windows installers
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path windows-unsigned | Out-Null
+          Get-ChildItem -Path public-core/src-tauri/target/release/bundle -Recurse -File -Include *.exe,*.msi |
+            Copy-Item -Destination windows-unsigned
+          Get-ChildItem windows-unsigned | Format-Table Name,Length
+
+      - name: Upload unsigned Windows installers for SignPath
+        id: upload-windows-unsigned
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: hebrow-windows-unsigned
+          path: windows-unsigned/*
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign Windows installers with SignPath
+        id: signpath
+        if: ${{ env.SIGNPATH_API_TOKEN != '' }}
+        uses: signpath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ secrets.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ secrets.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload-windows-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: windows-signed
+
+      - name: Upload signed Windows installers
+        if: ${{ steps.signpath.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: hebrow-windows-release
+          path: windows-signed/**
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload unsigned Windows installers for release
+        if: ${{ steps.signpath.outcome != 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: hebrow-windows-release
+          path: windows-unsigned/*
+          if-no-files-found: error
+          retention-days: 30
 
   release:
     name: Publish GitHub Release
@@ -234,11 +344,29 @@ jobs:
       contents: write
       actions: read
     steps:
-      - name: Download workflow artifacts
+      - name: Download Android APK
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
+          name: hebrow-android-apk
           path: release-assets
           merge-multiple: true
+
+      - name: Download Linux bundles and signatures
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: hebrow-linux-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Download Windows release installers
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: hebrow-windows-release
+          path: release-assets
+          merge-multiple: true
+
+      - name: Add public signing key
+        run: cp public-signing-key.asc release-assets/
 
       - name: List release assets
         run: find release-assets -type f -print
@@ -248,6 +376,19 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           name: Hebrow ${{ github.ref_name }}
-          generate_release_notes: true
+          body: |
+            ## Hebrow ${{ github.ref_name }}
+
+            Privacy-first, lightweight browsing for Windows, Linux, and Android.
+
+            ### Verify Linux downloads
+            Import `public-signing-key.asc`, verify the detached `.asc` signature for
+            each package, and run `sha256sum -c SHA256SUMS.txt`.
+
+            ### Windows
+            Windows installers are submitted to SignPath when SignPath credentials are
+            configured; otherwise the unsigned build is attached.
+
+            Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
           files: release-assets/**/*
           fail_on_unmatched_files: true

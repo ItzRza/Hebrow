@@ -2,6 +2,8 @@
 
 [![Build](https://github.com/ItzRza/Hebrow/actions/workflows/build.yml/badge.svg)](https://github.com/ItzRza/Hebrow/actions/workflows/build.yml)
 
+> Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
 **Hebrow** (`com.hebrow.browser`) — an ultra-lightweight, privacy-first web browser built with
 **100% Rust + Tauri v2 + PocketBase**. Native multi-webview tabs (no `<iframe>`), aggressive RAM
 saver, built-in adblock & tracker shield, client-side E2EE sync, and a Rust Axum security gateway.
@@ -92,6 +94,11 @@ docker compose up -d --build
 Read [`private-server/README.md`](private-server/README.md) for the API contract, security model,
 and deployment details.
 
+## Privacy and licensing
+
+See [`PRIVACY.md`](PRIVACY.md) for the local-data and optional E2EE sync policy.
+Release-signing details are in [`docs/SIGNING.md`](docs/SIGNING.md).
+
 ## License
 
-GPL-3.0-or-later. See [`LICENSE`](LICENSE).
+MIT. See [`LICENSE`](LICENSE).
