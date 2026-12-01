@@ -11,6 +11,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getLocale, initLocale, setLocale, t, LANGS } from "./i18n";
 import {
   CATEGORIES,
+  findSetting,
   getSetting,
   getSettingsByCategory,
   resetSettings,
@@ -18,6 +19,18 @@ import {
   settingLabel,
   type SettingDefinition,
 } from "./settings-registry";
+import {
+  DEFAULT_GATEWAY_URL,
+  DEFAULT_POCKETBASE_URL,
+  downloadBlobs,
+  getSyncSession,
+  newestItem,
+  signIn,
+  signOut,
+  signUp,
+  uploadBlob,
+  type SyncSession,
+} from "./sync";
 import { qrToSvg, matrixToPngDataUrl, generateQr } from "./qr";
 import { CommandPalette, type Command } from "./command-palette";
 import type {
@@ -26,6 +39,7 @@ import type {
   Bookmark,
   ContentBounds,
   DownloadInfo,
+  EncryptedBlob,
   HistoryEntry,
   ScreenshotResult,
   TabInfo,
@@ -58,6 +72,9 @@ const state = {
 
 let palette: CommandPalette;
 let modalOpen = false;
+let syncBusy = false;
+let syncMasterPassword = "";
+let syncStatusText = "";
 // Native tab webviews render above the shell HTML, so any full-window overlay
 // must temporarily move the page webview off-screen (otherwise it would be
 // hidden behind the native view). Overlays are reference-counted.
@@ -704,6 +721,15 @@ function renderSettings(filter: string): void {
   els.settingsBody.innerHTML = "";
   const q = filter.trim().toLowerCase();
 
+  if (
+    !q ||
+    ["sync", "cloud", "account", "sign", "login", "register", "pocketbase", "gateway"].some(
+      (keyword) => keyword.includes(q) || q.includes(keyword)
+    )
+  ) {
+    els.settingsBody.appendChild(renderSyncSection());
+  }
+
   for (const cat of CATEGORIES) {
     let settings = getSettingsByCategory(cat.id);
     if (q) {
@@ -723,6 +749,260 @@ function renderSettings(filter: string): void {
       section.appendChild(renderSettingRow(s));
     }
     els.settingsBody.appendChild(section);
+  }
+}
+
+function syncInput(
+  id: string,
+  type: string,
+  placeholder: string,
+  autocomplete: HTMLInputElement["autocomplete"]
+): HTMLInputElement {
+  const input = document.createElement("input");
+  input.id = id;
+  input.className = "sync-input";
+  input.type = type;
+  input.placeholder = placeholder;
+  input.autocomplete = autocomplete;
+  return input;
+}
+
+function setSyncStatus(card: HTMLElement, message: string, tone: "info" | "error" | "success" = "info"): void {
+  syncStatusText = message;
+  const status = card.querySelector("#sync-status") as HTMLElement | null;
+  if (status) {
+    status.textContent = message;
+    status.dataset.tone = tone;
+  }
+}
+
+function setSyncBusy(card: HTMLElement, busy: boolean): void {
+  card.querySelectorAll<HTMLInputElement | HTMLButtonElement>("input, button").forEach((control) => {
+    control.disabled = busy;
+  });
+}
+
+function settingsSnapshot(): Record<string, boolean | number | string> {
+  const snapshot: Record<string, boolean | number | string> = {};
+  for (const cat of CATEGORIES) {
+    for (const setting of getSettingsByCategory(cat.id)) {
+      snapshot[setting.id] = getSetting(setting.id);
+    }
+  }
+  return snapshot;
+}
+
+function applySettingsSnapshot(value: unknown): void {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return;
+  for (const [key, entry] of Object.entries(value)) {
+    if (!findSetting(key)) continue;
+    if (typeof entry === "boolean" || typeof entry === "number" || typeof entry === "string") {
+      setSetting(key, entry);
+    }
+  }
+  applyTheme();
+  applyCssVars();
+  applyLayout();
+  els.blockedCounter.hidden = getSetting("showBlockedCounter") !== true;
+}
+
+async function applyBookmarkSnapshot(value: unknown): Promise<void> {
+  if (!Array.isArray(value)) return;
+  const current = await invoke<Bookmark[]>("bookmark_list");
+  const seen = new Set(current.map((bookmark) => bookmark.url));
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const record = item as Record<string, unknown>;
+    const url = record.url;
+    if (typeof url !== "string" || !url || seen.has(url)) continue;
+    const title = typeof record.title === "string" && record.title ? record.title : url;
+    const folder = typeof record.folder === "string" && record.folder ? record.folder : null;
+    await invoke("bookmark_add", { url, title, folder });
+    seen.add(url);
+  }
+  await renderBookmarks();
+}
+
+function renderSyncSection(): HTMLElement {
+  const section = document.createElement("section");
+  section.className = "settings-section sync-section";
+
+  const heading = document.createElement("h3");
+  heading.textContent = "Cloud Sync";
+  section.appendChild(heading);
+
+  const card = document.createElement("div");
+  card.className = "sync-card";
+  const session = getSyncSession();
+
+  if (session) {
+    card.innerHTML = `
+      <div class="sync-head">
+        <div>
+          <div class="sync-title">Cloud Sync</div>
+          <div class="sync-sub">Encrypted settings and bookmarks, synced through your Hebrow account.</div>
+        </div>
+        <span class="sync-pill sync-pill--on">Connected</span>
+      </div>
+      <div class="sync-account">Signed in as <strong id="sync-account-email"></strong></div>
+      <input class="sync-input" id="sync-passphrase" type="password" placeholder="Encryption passphrase (leave blank to reuse the account password)" autocomplete="current-password" />
+      <div class="sync-actions">
+        <button class="btn btn--primary" id="sync-now" type="button">Sync Now</button>
+        <button class="btn" id="sync-signout" type="button">Sign Out</button>
+      </div>
+      <div class="sync-status" id="sync-status"></div>
+      <div class="sync-endpoints">PocketBase: ${DEFAULT_POCKETBASE_URL}<br />Gateway: ${DEFAULT_GATEWAY_URL}</div>
+    `;
+
+    const email = card.querySelector("#sync-account-email") as HTMLElement | null;
+    if (email) email.textContent = session.email;
+
+    card.querySelector("#sync-now")?.addEventListener("click", () => {
+      void handleSyncNow(card, session);
+    });
+    card.querySelector("#sync-signout")?.addEventListener("click", () => {
+      signOut();
+      syncMasterPassword = "";
+      syncStatusText = "";
+      toast("Signed out of cloud sync");
+      renderSettings("");
+    });
+  } else {
+    card.innerHTML = `
+      <div class="sync-head">
+        <div>
+          <div class="sync-title">Cloud Sync</div>
+          <div class="sync-sub">Create a free account or sign in. Your settings and bookmarks are encrypted on this device before upload.</div>
+        </div>
+        <span class="sync-pill sync-pill--off">Not signed in</span>
+      </div>
+      <div class="sync-actions">
+        <button class="btn btn--primary" id="sync-signin" type="button">Sign In</button>
+        <button class="btn" id="sync-signup" type="button">Create Account</button>
+      </div>
+      <div class="sync-status" id="sync-status"></div>
+      <div class="sync-endpoints">PocketBase: ${DEFAULT_POCKETBASE_URL}<br />Gateway: ${DEFAULT_GATEWAY_URL}</div>
+    `;
+
+    // Build fields programmatically so values are never interpolated into HTML.
+    const fields = document.createElement("div");
+    fields.className = "sync-fields";
+    fields.appendChild(syncInput("sync-email", "email", "Email", "username"));
+    fields.appendChild(syncInput("sync-password", "password", "Password", "current-password"));
+    fields.appendChild(
+      syncInput(
+        "sync-passphrase",
+        "password",
+        "Encryption passphrase (optional; defaults to account password)",
+        "new-password"
+      )
+    );
+    card.insertBefore(fields, card.querySelector(".sync-actions"));
+
+    card.querySelector("#sync-signin")?.addEventListener("click", () => {
+      void handleSyncAuth(card, "signin");
+    });
+    card.querySelector("#sync-signup")?.addEventListener("click", () => {
+      void handleSyncAuth(card, "signup");
+    });
+  }
+
+  const status = card.querySelector("#sync-status") as HTMLElement | null;
+  if (status) status.textContent = syncStatusText;
+
+  section.appendChild(card);
+  return section;
+}
+
+async function handleSyncAuth(card: HTMLElement, mode: "signin" | "signup"): Promise<void> {
+  if (syncBusy) return;
+  const email = (card.querySelector("#sync-email") as HTMLInputElement | null)?.value.trim() ?? "";
+  const password = (card.querySelector("#sync-password") as HTMLInputElement | null)?.value ?? "";
+  const passphrase = (card.querySelector("#sync-passphrase") as HTMLInputElement | null)?.value.trim() ?? "";
+
+  if (!email || !password) {
+    setSyncStatus(card, "Enter your email and password.", "error");
+    return;
+  }
+
+  syncBusy = true;
+  setSyncBusy(card, true);
+  setSyncStatus(card, mode === "signup" ? "Creating your account…" : "Signing in…");
+
+  try {
+    syncMasterPassword = passphrase || password;
+    const session = mode === "signup" ? await signUp(email, password) : await signIn(email, password);
+    syncStatusText = `Signed in as ${session.email}`;
+    toast(mode === "signup" ? "Account created — cloud sync is ready" : "Signed in to cloud sync");
+    renderSettings("");
+  } catch (error) {
+    setSyncStatus(card, error instanceof Error ? error.message : String(error), "error");
+  } finally {
+    syncBusy = false;
+    setSyncBusy(card, false);
+  }
+}
+
+async function handleSyncNow(card: HTMLElement, session: SyncSession): Promise<void> {
+  if (syncBusy) return;
+  const passphrase = (card.querySelector("#sync-passphrase") as HTMLInputElement | null)?.value.trim() ?? "";
+  const masterPassword = passphrase || syncMasterPassword;
+  if (!masterPassword) {
+    setSyncStatus(card, "Enter your encryption passphrase to sync.", "error");
+    return;
+  }
+  syncMasterPassword = masterPassword;
+
+  syncBusy = true;
+  setSyncBusy(card, true);
+  setSyncStatus(card, "Syncing encrypted settings and bookmarks…");
+
+  try {
+    const remoteSettings = newestItem(await downloadBlobs(session, "settings"));
+    if (remoteSettings) {
+      const text = await invoke<string>("decrypt_text", {
+        blob: remoteSettings.blob,
+        masterPassword,
+      });
+      applySettingsSnapshot(JSON.parse(text) as unknown);
+    }
+
+    const remoteBookmarks = newestItem(await downloadBlobs(session, "bookmarks"));
+    if (remoteBookmarks) {
+      const text = await invoke<string>("decrypt_text", {
+        blob: remoteBookmarks.blob,
+        masterPassword,
+      });
+      await applyBookmarkSnapshot(JSON.parse(text) as unknown);
+    }
+
+    const settingsBlob = await invoke<EncryptedBlob>("encrypt_text", {
+      text: JSON.stringify(settingsSnapshot()),
+      masterPassword,
+    });
+    await uploadBlob(session, "settings", settingsBlob);
+
+    const bookmarks = await invoke<Bookmark[]>("bookmark_list");
+    const bookmarksBlob = await invoke<EncryptedBlob>("encrypt_text", {
+      text: JSON.stringify(
+        bookmarks.map((bookmark) => ({
+          url: bookmark.url,
+          title: bookmark.title,
+          folder: bookmark.folder,
+        }))
+      ),
+      masterPassword,
+    });
+    await uploadBlob(session, "bookmarks", bookmarksBlob);
+
+    syncStatusText = `Synced ${new Date().toLocaleTimeString()}`;
+    toast("Cloud sync complete");
+    renderSettings("");
+  } catch (error) {
+    setSyncStatus(card, error instanceof Error ? error.message : String(error), "error");
+  } finally {
+    syncBusy = false;
+    setSyncBusy(card, false);
   }
 }
 

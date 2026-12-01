@@ -6,7 +6,7 @@ authors = ["Hebrow Contributors"]
 license = "GPL-3.0-or-later"
 edition = "2021"
 rust-version = "1.89"
-repository = "https://github.com/hebrow/hebrow"
+repository = "https://github.com/ItzRza/Hebrow"
 publish = false
 
 [dependencies]

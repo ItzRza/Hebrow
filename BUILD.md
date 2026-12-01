@@ -253,51 +253,56 @@ docker compose down              # keep data
 docker compose down -v           # ⚠ also removes named volumes (pb_data is a bind mount)
 ```
 
-## 7. Deploy the gateway to Koyeb
+## 7. Deploy the gateway to Render
 
-The repository must be on GitHub (public or connected private). The Dockerfile is
+The live gateway is already deployed:
+
+- **URL:** `https://hebrow-gateway.onrender.com`
+- **Health:** `https://hebrow-gateway.onrender.com/healthz`
+
+The repository must be on GitHub. The Dockerfile is
 `private-server/gateway/Dockerfile`; use `private-server/gateway` as the build work
 directory.
 
-```bash
-koyeb login
+In the Render dashboard: **New → Web Service**, connect `github.com/ItzRza/Hebrow`,
+then use:
 
-# Generate and store secrets server-side. Never put them in the repo.
-koyeb secret create hebrow-jwt --value "$(openssl rand -hex 32)"
-koyeb secret create hebrow-pb-password --value 'YOUR_POCKETBASE_SUPERUSER_PASSWORD'
+| Setting | Value |
+| --- | --- |
+| Branch | `main` |
+| Root Directory | `private-server/gateway` |
+| Runtime | Docker |
+| Dockerfile Path | `./Dockerfile` |
+| Plan | `free` |
+| Health Check Path | `/healthz` |
 
-koyeb app init hebrow-gateway \
-  --git github.com/your-org/hebrow \
-  --git-branch main \
-  --git-builder docker \
-  --git-workdir private-server/gateway \
-  --git-docker-dockerfile Dockerfile \
-  --instance-type nano \
-  --regions fra \
-  --port 8080:http \
-  --route /:8080 \
-  --checks 8080:http:/healthz \
-  --env POCKETBASE_URL=https://your-pb.pikapods.com \
-  --env PB_ADMIN_EMAIL=admin@example.com \
-  --env 'PB_ADMIN_PASSWORD={{secret.hebrow-pb-password}}' \
-  --env 'GATEWAY_JWT_SECRET={{secret.hebrow-jwt}}' \
-  --env ALLOWED_ORIGINS=http://tauri.localhost,https://tauri.localhost,tauri://localhost
+Environment variables:
+
+```text
+POCKETBASE_URL=https://cyan-bustard.pikapod.net
+PB_ADMIN_EMAIL=admin@example.com
+PB_ADMIN_PASSWORD=<your PocketBase superuser password>
+GATEWAY_JWT_SECRET=<64 hex characters>
+ALLOWED_ORIGINS=http://tauri.localhost,https://tauri.localhost,tauri://localhost,http://localhost:1420
 ```
 
-PowerShell equivalent for the JWT secret:
+Generate the JWT secret with:
+
+```bash
+openssl rand -hex 32
+```
 
 ```powershell
-$jwt = -join ((1..64) | ForEach-Object { '{0:x}' -f (Get-Random -Max 16) })
-koyeb secret create hebrow-jwt --value $jwt
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$bytes = New-Object byte[] 32
+$rng.GetBytes($bytes)
+($bytes | ForEach-Object { $_.ToString('x2') }) -join ''
 ```
 
-After the first deploy, note the public HTTPS URL (e.g.
-`https://hebrow-gateway-xxxx.koyeb.app`) and set it as `GATEWAY_URL` in the client
-configuration. Point `POCKETBASE_URL` at the PikaPods PocketBase host.
-
-If your CLI version lacks `--git-workdir`, set it in the Koyeb dashboard: **Builder =
-Docker**, **Work directory = `private-server/gateway`**, **Dockerfile = `Dockerfile`**,
-**Port = 8080**, **Health check = `/healthz`**.
+The same service can be created through the Render API (`POST /v1/services`) using the
+`ownerId` from `GET /v1/owners`; keep the API key in an environment variable and never
+commit it. The client defaults are in `public-core/src/sync.ts`, so no per-install
+gateway configuration is required. Render free instances may cold-start after inactivity.
 
 ## 8. PocketBase on PikaPods
 

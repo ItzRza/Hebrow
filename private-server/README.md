@@ -329,17 +329,22 @@ The import is idempotent; re-importing updates the three collections and keeps t
 
 ## Deployment
 
-### Koyeb (Dockerfile)
+### Render (Dockerfile)
 
-See `../BUILD.md` for the exact `koyeb app init` command. In short:
+The live Hebrow gateway is deployed on Render:
 
-* Repository: this monorepo.
-* Builder: **Docker**.
-* Work directory: `private-server/gateway`.
-* Dockerfile: `Dockerfile`.
-* Port: `8080` (HTTP), route `/`, health check `/healthz`.
+* **URL:** <https://hebrow-gateway.onrender.com>
+* **Health check:** <https://hebrow-gateway.onrender.com/healthz>
+* Repository: `https://github.com/ItzRza/Hebrow`.
+* Branch: `main`.
+* Root directory: `private-server/gateway`.
+* Dockerfile: `./Dockerfile`.
+* Plan: `free`; runtime: Docker; port: `8080` (Render injects `PORT`).
 * Env: `POCKETBASE_URL`, `PB_ADMIN_EMAIL`, `PB_ADMIN_PASSWORD`, `GATEWAY_JWT_SECRET`,
-  `ALLOWED_ORIGINS`. Store the last three as Koyeb secrets.
+  `ALLOWED_ORIGINS`. Keep the password and JWT secret in Render's secret store.
+
+The free Render instance may cold-start after inactivity; the client retries with a longer
+timeout. The client's default endpoints are baked into `public-core/src/sync.ts`.
 
 ### PikaPods (PocketBase)
 

@@ -36,7 +36,7 @@ hebrow/
 - **PART 2 — Frontend:** full browser chrome (tabs, omnibox, find bar, downloads, history,
   bookmarks, settings, command palette, QR/share), 110 settings across 7 categories, 6 languages.
 - **PART 3 — Private server:** PocketBase schema, PocketBase token broker, short-lived HS256
-  gateway JWTs, encrypted sync relay, device registry, Dockerfile, Compose stack, Koyeb/PikaPods
+  gateway JWTs, encrypted sync relay, device registry, Dockerfile, Compose stack, Render/PikaPods
   deployment, and end-to-end build commands. The schema and gateway are tested against
   PocketBase v0.40.6.
 
@@ -56,6 +56,18 @@ tag is pushed.
 By default, Android CI builds are signed with an ephemeral key so the APK installs directly.
 For production signing (and update-compatible releases), configure the repository secrets
 `ANDROID_KEY_BASE64`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`.
+
+## Cloud sync
+
+Cloud sync is preconfigured and ready on a fresh install:
+
+- **PocketBase:** <https://cyan-bustard.pikapod.net>
+- **Gateway:** <https://hebrow-gateway.onrender.com>
+
+Open **Settings → Cloud Sync**, create an account or sign in, and press **Sync Now**.
+Settings and bookmarks are encrypted locally with AES-256-GCM (Argon2id key derivation)
+before upload; the endpoints above are public client configuration, not secrets.
+Open registration is enabled, so new users do not need an administrator to create an account.
 
 Source code and issues: <https://github.com/ItzRza/Hebrow>
 
