@@ -351,7 +351,8 @@ timeout. The client's default endpoints are baked into `public-core/src/sync.ts`
 1. Create a **PocketBase** pod and attach a persistent volume.
 2. Note the public URL and the admin credentials.
 3. Open `https://<pod-host>/_/` and import `pb_schema.json`.
-4. Create app users (or enable sign-up + email verification).
+4. Enable open registration by setting the `users` collection `createRule` to `""`.
+   The live deployment already has this enabled.
 5. Point the gateway at the pod with `POCKETBASE_URL=https://<pod-host>`.
 6. Keep PocketBase on HTTPS. The gateway should also be served over HTTPS.
 
